@@ -1,0 +1,24 @@
+name: Tarefa
+description: Propor trabalho com escopo e aceite definidos
+title: "[TAREFA] "
+labels: ["tipo:tarefa"]
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo e comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Responsável e dependências
+      description: Informar responsável, revisor e links para issues relacionadas
+    validations:
+      required: true
+  - type: textarea
+    id: aceite
+    attributes:
+      label: Critérios de aceite e validação
+    validations:
+      required: true

@@ -1,0 +1,23 @@
+name: Defeito
+description: Relatar comportamento incorreto e como reproduzir
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: reproducao
+    attributes:
+      label: Passos para reproduzir
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: Resultado esperado e obtido
+    validations:
+      required: true
+  - type: textarea
+    id: ambiente
+    attributes:
+      label: Ambiente, versão e evidência sem segredos
+    validations:
+      required: true
