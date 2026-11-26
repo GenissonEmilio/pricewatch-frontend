@@ -1,32 +1,12 @@
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
 
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
-  return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
-        headerShown: useClientOnlyValue(false, true),
-      }}
-    >
-      <Tabs.Screen
-        name="catalogo"
-        options={{
-          title: 'Catálogo',
-        }}
-      />
-
-      <Tabs.Screen
-        name="monitoramento"
-        options={{
-          title: 'Monitoramento',
-        }}
-      />
-    </Tabs>
-  );
+export default function AppStackLayout() {
+  return <Stack screenOptions={{ headerShown: true, headerBackTitle: 'Voltar' }}>
+    <Stack.Screen name="(main)" options={{ headerShown: false }} />
+    <Stack.Screen name="produto/[productId]" options={{ title: 'Produto' }} />
+    <Stack.Screen name="historico/[productId]" options={{ title: 'Histórico' }} />
+    <Stack.Screen name="alerta" options={{ title: 'Alerta' }} />
+    <Stack.Screen name="login" options={{ title: 'Entrar' }} />
+    <Stack.Screen name="cadastro" options={{ title: 'Cadastro' }} />
+  </Stack>;
 }
