@@ -2,15 +2,18 @@ import { Link, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-const colors = { navy: '#1A1A2E', purple: '#534AB7', muted: '#5F5E5A', border: '#D3D1C7', background: '#F5F5F7' };
+import { AppField, ScreenState, uiColors } from '@/components/ui';
+
+const colors = { navy: uiColors.primary, purple: uiColors.accent, muted: uiColors.muted, border: uiColors.border, background: uiColors.background };
 
 type Destination = { label: string; href: Href; detail?: string };
 
-export function PreviewScreen({ title, subtitle, section, message, destinations = [], children }: {
+export function PreviewScreen({ title, subtitle, section, message, statusKind = 'empty', destinations = [], children }: {
   title: string;
   subtitle: string;
   section: string;
   message: string;
+  statusKind?: 'loading' | 'error' | 'empty';
   destinations?: Destination[];
   children?: ReactNode;
 }) {
@@ -22,8 +25,7 @@ export function PreviewScreen({ title, subtitle, section, message, destinations 
     </View>
     <ScrollView contentContainerStyle={styles.body}>
       {children}
-      <Text style={styles.section}>{section}</Text>
-      <View style={styles.card}><Text style={styles.message}>{message}</Text></View>
+      <ScreenState kind={statusKind} title={section} message={message} />
       {destinations.map(({ label, href, detail }) => <Link key={label} href={href} style={styles.link}>
         <Text style={styles.linkLabel}>{label}  ›</Text>{detail ? <Text style={styles.detail}>{'\n'}{detail}</Text> : null}
       </Link>)}
@@ -32,7 +34,7 @@ export function PreviewScreen({ title, subtitle, section, message, destinations 
 }
 
 export function PreviewField({ label, placeholder }: { label: string; placeholder: string }) {
-  return <View style={styles.field}><Text style={styles.fieldLabel}>{label}</Text><Text style={styles.placeholder}>{placeholder}</Text></View>;
+  return <AppField label={label} placeholder={placeholder} editable={false} hint="Campo ilustrativo. Disponível em uma próxima etapa." />;
 }
 
 export function PreviewTag({ children }: { children: ReactNode }) {
@@ -46,15 +48,9 @@ const styles = StyleSheet.create({
   title: { color: '#FFFFFF', fontSize: 28, fontWeight: '800' },
   subtitle: { color: '#D1D0DF', fontSize: 14, lineHeight: 20 },
   body: { padding: 24, paddingBottom: 40, gap: 14 },
-  section: { fontSize: 18, fontWeight: '700', color: colors.navy, marginTop: 4 },
-  card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
-  message: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   link: { backgroundColor: '#FFFFFF', padding: 18, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   linkLabel: { color: colors.purple, fontSize: 16, fontWeight: '700' },
   detail: { color: colors.muted, fontSize: 13, lineHeight: 19 },
-  field: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 8 },
-  fieldLabel: { color: colors.navy, fontSize: 14, fontWeight: '700' },
-  placeholder: { color: colors.muted, fontSize: 15 },
   tag: { alignSelf: 'flex-start', backgroundColor: '#EEEDFE', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
   tagText: { color: colors.purple, fontWeight: '700', fontSize: 13 },
 });
