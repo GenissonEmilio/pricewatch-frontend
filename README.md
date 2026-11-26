@@ -17,6 +17,7 @@ Repositório privado preparado com documentação, templates e 24 issues. A apli
 
 - [Backlog deste repositório](docs/BACKLOG.md)
 - [Fluxos do consumidor e mapa de telas — FE-002](docs/FLUXOS_CONSUMIDOR.md)
+- [Componentes e estados comuns — FE-003](docs/COMPONENTES_E_ESTADOS.md)
 - [Guia da equipe](https://github.com/GenissonEmilio/pricewatch-backend/blob/main/docs/GUIA_IMPLEMENTACAO.md)
 - [Escopo do produto](https://github.com/GenissonEmilio/pricewatch-backend/blob/main/docs/ESCOPO.md)
 - [Contrato inicial da API](https://github.com/GenissonEmilio/pricewatch-backend/blob/main/docs/CONTRATO_API.md)
