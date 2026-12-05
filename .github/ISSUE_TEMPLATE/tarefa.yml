@@ -12,10 +12,15 @@ body:
   - type: textarea
     id: dependencias
     attributes:
-      label: Responsável e dependências
-      description: Informar responsável, revisor e links para issues relacionadas
+      label: Responsável e dependências internas
+      description: Informar responsável, revisor e bloqueios somente deste repositório. Issues do outro repositório são referências, nunca blocked by.
     validations:
       required: true
+  - type: textarea
+    id: referencias_integracao
+    attributes:
+      label: Referências de integração sem bloqueio
+      description: Linkar contrato e tarefas relacionadas do outro repositório; informar como testar isoladamente sem aguardar sua conclusão.
   - type: textarea
     id: aceite
     attributes:

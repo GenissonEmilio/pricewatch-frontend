@@ -8,7 +8,7 @@ Closes URL_DA_ISSUE
 
 ## Integração
 
-Informe os contratos, migrações, configuração ou outra issue afetados.
+Informe contrato, migrações e configuração afetados. Referências FE/BE não bloqueiam o outro repositório; descreva a validação isolada e o que ainda depende da homologação conjunta.
 
 ## Validação
 
@@ -19,5 +19,6 @@ Informe comandos executados e resultado; diferencie teste isolado, banco, proved
 - [ ] Aceite atendido e contrato atualizado.
 - [ ] Sucesso, erro e estados relevantes verificados.
 - [ ] Sem credenciais; migração preserva dados quando aplicável.
-- [ ] Revisado por outra pessoa.
+- [ ] Revisado por outra pessoa ou pelo fluxo técnico autorizado para Genisson neste chat.
+- [ ] Dependências são internas; mocks e integração real estão identificados.
 - [ ] Resíduos temporários próprios limpos após validar.
