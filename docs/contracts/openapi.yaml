@@ -1,0 +1,1220 @@
+openapi: 3.1.0
+info:
+  title: PriceWatch API
+  version: 1.0.0
+  description: >-
+    Contrato BE-003 proposto para revisão. A extensão x-implementation indica o
+    estágio de cada operação. Consulte CONTRATO_API.md para as regras de domínio.
+servers:
+  - url: /api/v1
+    description: Prefixo no host da API
+  - url: http://localhost:3000/api/v1
+    description: Desenvolvimento local
+security: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      x-implementation: implemented
+      tags: [Operação]
+      summary: Verificar se o processo HTTP responde
+      responses:
+        '200':
+          description: Processo em execução
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    additionalProperties: false
+                    properties:
+                      status: { const: ok }
+              example: { data: { status: ok } }
+  /health/ready:
+    get:
+      operationId: getReadiness
+      x-implementation: planned
+      tags: [Operação]
+      summary: Verificar se a API pode receber tráfego
+      description: Verifica o acesso ao PostgreSQL. Não verifica o provedor de preços.
+      responses:
+        '200':
+          description: Dependências obrigatórias prontas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: object
+                    required: [status]
+                    additionalProperties: false
+                    properties:
+                      status: { const: ready }
+              example: { data: { status: ready } }
+        '503': { $ref: '#/components/responses/NotReady' }
+  /auth/register:
+    post:
+      operationId: register
+      x-implementation: planned
+      tags: [Conta]
+      summary: Cadastrar uma conta comum
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInput' }
+            example: { name: Ana Silva, email: ana@example.com, password: senha-exemplo-123 }
+      responses:
+        '201': { $ref: '#/components/responses/User' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '409': { $ref: '#/components/responses/EmailConflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/login:
+    post:
+      operationId: login
+      x-implementation: planned
+      tags: [Conta]
+      summary: Iniciar uma sessão
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+            example: { email: ana@example.com, password: senha-exemplo-123 }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      x-implementation: planned
+      tags: [Conta]
+      summary: Renovar uma sessão e rotacionar o refresh token
+      requestBody: { $ref: '#/components/requestBodies/RefreshToken' }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/InvalidRefresh' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/logout:
+    post:
+      operationId: logout
+      x-implementation: planned
+      tags: [Conta]
+      summary: Encerrar a sessão identificada pelo refresh token
+      requestBody: { $ref: '#/components/requestBodies/RefreshToken' }
+      responses:
+        '204': { description: Sessão revogada ou token sintaticamente válido sem sessão ativa }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /users/me:
+    get:
+      operationId: getCurrentUser
+      x-implementation: planned
+      tags: [Conta]
+      summary: Consultar a conta da sessão
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /alerts:
+    get:
+      operationId: listAlerts
+      x-implementation: planned
+      tags: [Alertas]
+      summary: Listar alertas do usuário, incluindo pausados
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AlertStatus' }
+          example: paused
+      responses:
+        '200':
+          description: Alertas em ordem decrescente de criação e id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertList' }
+              examples:
+                withAlert: { $ref: '#/components/examples/AlertList' }
+                empty: { $ref: '#/components/examples/EmptyList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createAlert
+      x-implementation: planned
+      tags: [Alertas]
+      summary: Criar um alerta ativo para uma variante
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAlertInput' }
+            example: { productId: a0000000-0000-4000-8000-000000000001, targetPriceCents: 199900 }
+      responses:
+        '201': { $ref: '#/components/responses/Alert' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/AlertConflict' }
+  /alerts/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceId' }
+    get:
+      operationId: getAlert
+      x-implementation: planned
+      tags: [Alertas]
+      summary: Consultar um alerta do usuário
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Alert' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateAlert
+      x-implementation: planned
+      tags: [Alertas]
+      summary: Alterar o alvo, pausar ou reativar um alerta
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateAlertInput' }
+            examples:
+              pause: { value: { status: paused } }
+              reactivate: { value: { status: active } }
+              changeTarget: { value: { targetPriceCents: 199900 } }
+      responses:
+        '200':
+          description: Alerta atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlertEnvelope' }
+              examples:
+                active: { $ref: '#/components/examples/Alert' }
+                paused: { $ref: '#/components/examples/PausedAlert' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteAlert
+      x-implementation: planned
+      tags: [Alertas]
+      summary: Excluir um alerta do usuário
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Alerta excluído }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /notifications:
+    get:
+      operationId: listNotifications
+      x-implementation: planned
+      tags: [Notificações]
+      summary: Listar notificações persistidas do usuário
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - name: read
+          in: query
+          description: Filtra lidas com true ou não lidas com false. Omitir para listar ambas.
+          schema: { type: boolean }
+          example: false
+      responses:
+        '200':
+          description: Notificações em ordem decrescente de criação e id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationList' }
+              examples:
+                unread: { $ref: '#/components/examples/NotificationList' }
+                empty: { $ref: '#/components/examples/EmptyList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      x-implementation: planned
+      tags: [Notificações]
+      summary: Marcar notificação própria como lida
+      description: A requisição não envia corpo. Repetições preservam o primeiro readAt.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ResourceId' }
+      responses:
+        '200':
+          description: Notificação lida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadNotificationEnvelope' }
+              examples:
+                read: { $ref: '#/components/examples/ReadNotification' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /categories:
+    get:
+      operationId: listCategories
+      x-implementation: planned
+      tags: [Catálogo]
+      summary: Listar categorias do catálogo
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: Categorias ordenadas por nome e id crescentes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryList' }
+              examples:
+                withCategory: { $ref: '#/components/examples/CategoryList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+  /products:
+    get:
+      operationId: listProducts
+      x-implementation: planned
+      tags: [Catálogo]
+      summary: Buscar variantes publicadas por termo, categoria ou menor preço elegível
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - name: q
+          in: query
+          description: Busca por nome sem distinção de maiúsculas ou acentos, após aparar espaços.
+          schema: { type: string, minLength: 1, maxLength: 120 }
+          example: telefone
+        - name: categoryId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+          example: c0000000-0000-4000-8000-000000000001
+        - name: minPriceCents
+          in: query
+          description: Limite inferior inclusivo, menor ou igual a maxPriceCents quando ambos são enviados.
+          schema: { $ref: '#/components/schemas/PriceCents' }
+          example: 150000
+        - name: maxPriceCents
+          in: query
+          description: Limite superior inclusivo.
+          schema: { $ref: '#/components/schemas/PriceCents' }
+          example: 200000
+      responses:
+        '200':
+          description: Produtos por menor preço elegível crescente e id crescente. Produtos sem preço elegível ficam ao final quando não há filtro de preço.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductList' }
+              examples:
+                filtered: { $ref: '#/components/examples/ProductList' }
+                empty: { $ref: '#/components/examples/EmptyList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+  /products/{id}:
+    get:
+      operationId: getProduct
+      x-implementation: planned
+      tags: [Catálogo]
+      summary: Consultar uma variante e seu menor preço elegível
+      parameters:
+        - { $ref: '#/components/parameters/ResourceId' }
+      responses:
+        '200':
+          description: Produto encontrado, com ou sem preço elegível
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductEnvelope' }
+              examples:
+                eligible: { $ref: '#/components/examples/Product' }
+                withoutEligibleOffer: { $ref: '#/components/examples/ProductWithoutPrice' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /products/{id}/offers:
+    get:
+      operationId: listProductOffers
+      x-implementation: planned
+      tags: [Catálogo]
+      summary: Listar últimas observações das ofertas equivalentes
+      parameters:
+        - { $ref: '#/components/parameters/ResourceId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200':
+          description: Ofertas elegíveis primeiro por preço e id crescentes. Demais ofertas depois por id crescente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfferList' }
+              examples:
+                latest: { $ref: '#/components/examples/OfferList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /products/{id}/price-history:
+    get:
+      operationId: listPriceHistory
+      x-implementation: planned
+      tags: [Catálogo]
+      summary: Consultar capturas reais por período com opção de filtrar a oferta
+      parameters:
+        - { $ref: '#/components/parameters/ResourceId' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - name: days
+          in: query
+          schema: { type: integer, enum: [30, 60, 90], default: 30 }
+          example: 60
+        - name: offerId
+          in: query
+          schema: { $ref: '#/components/schemas/Uuid' }
+          example: b0000000-0000-4000-8000-000000000001
+      responses:
+        '200':
+          description: Capturas por observedAt e id decrescentes. Cada ponto informa sua oferta e loja.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotList' }
+              examples:
+                history: { $ref: '#/components/examples/SnapshotList' }
+                empty: { $ref: '#/components/examples/EmptyList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/offers/{id}/price-snapshots:
+    post:
+      operationId: createPriceSnapshot
+      x-implementation: planned
+      tags: [Administração]
+      summary: Registrar uma observação comprovada para suporte ou reprocessamento
+      description: A origem é vinculada ao mapeamento da oferta. A requisição não dispara uma chamada ao provedor.
+      security: [{ bearerAuth: [] }]
+      x-required-role: admin
+      parameters:
+        - { $ref: '#/components/parameters/ResourceId' }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+          example: support-20261205-a1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SnapshotInput' }
+            examples:
+              capture: { $ref: '#/components/examples/SnapshotInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Snapshot' }
+        '200': { $ref: '#/components/responses/SnapshotReplay' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/SnapshotConflict' }
+        '503': { $ref: '#/components/responses/NotReady' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+      example: a0000000-0000-4000-8000-000000000001
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 2147483647, default: 1 }
+      example: 1
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      example: 20
+  requestBodies:
+    RefreshToken:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RefreshTokenInput' }
+          example: { refreshToken: token-opaco-ficticio-para-exemplo }
+  responses:
+    User:
+      description: Conta cadastrada ou consultada
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/UserEnvelope' }
+          examples:
+            success: { $ref: '#/components/examples/User' }
+    Session:
+      description: Sessão com novos tokens
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SessionEnvelope' }
+          examples:
+            success: { $ref: '#/components/examples/Session' }
+    Alert:
+      description: Alerta persistido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AlertEnvelope' }
+          examples:
+            success: { $ref: '#/components/examples/Alert' }
+    Snapshot:
+      description: Captura registrada
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SnapshotEnvelope' }
+          examples:
+            success: { $ref: '#/components/examples/Snapshot' }
+    SnapshotReplay:
+      description: Captura anterior devolvida sem gravar outra observação ou notificação
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SnapshotEnvelope' }
+          examples:
+            success: { $ref: '#/components/examples/Snapshot' }
+    InvalidInput:
+      description: Entrada inválida
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: VALIDATION_ERROR }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Revise os dados enviados.
+    Unauthorized:
+      description: Access token ausente, inválido ou vencido
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: UNAUTHORIZED }
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Autenticação necessária.
+    InvalidCredentials:
+      description: Credenciais inválidas
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: INVALID_CREDENTIALS }
+          example:
+            error:
+              code: INVALID_CREDENTIALS
+              message: E-mail ou senha inválidos.
+    InvalidRefresh:
+      description: Refresh token inválido, vencido, revogado ou reutilizado
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: INVALID_REFRESH_TOKEN }
+          example:
+            error:
+              code: INVALID_REFRESH_TOKEN
+              message: Sessão inválida. Faça login novamente.
+    Forbidden:
+      description: Papel administrativo necessário
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: FORBIDDEN }
+          example:
+            error:
+              code: FORBIDDEN
+              message: Acesso negado.
+    NotFound:
+      description: Recurso ausente, fora do escopo ou pertencente a outro usuário
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: NOT_FOUND }
+          example:
+            error:
+              code: NOT_FOUND
+              message: Recurso não encontrado.
+    EmailConflict:
+      description: E-mail normalizado já cadastrado
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: EMAIL_ALREADY_REGISTERED }
+          example:
+            error:
+              code: EMAIL_ALREADY_REGISTERED
+              message: E-mail já cadastrado.
+    AlertConflict:
+      description: Já existe alerta do usuário para a variante
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: ALERT_ALREADY_EXISTS }
+          example:
+            error:
+              code: ALERT_ALREADY_EXISTS
+              message: Já existe um alerta para este produto.
+    SnapshotConflict:
+      description: A chave de captura já identifica outro conteúdo
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: IDEMPOTENCY_CONFLICT }
+          example:
+            error:
+              code: IDEMPOTENCY_CONFLICT
+              message: A chave já foi usada com outro conteúdo.
+    RateLimited:
+      description: Muitas tentativas. Aguardar Retry-After antes de tentar novamente.
+      headers:
+        Retry-After:
+          required: true
+          description: Tempo de espera em segundos.
+          schema: { type: integer, minimum: 1 }
+          example: 60
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: RATE_LIMITED }
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Aguarde antes de tentar novamente.
+    NotReady:
+      description: Persistência temporariamente indisponível
+      content:
+        application/json:
+          schema:
+            allOf:
+              - { $ref: '#/components/schemas/ErrorEnvelope' }
+              - properties:
+                  error:
+                    properties:
+                      code: { const: SERVICE_UNAVAILABLE }
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: Serviço temporariamente indisponível.
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    UtcDateTime:
+      type: string
+      format: date-time
+      pattern: 'Z$'
+    PriceCents:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    AmountCents:
+      type: integer
+      minimum: 0
+      maximum: 2147483647
+    Currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      description: Código de moeda ISO 4217 preservado da fonte. Apenas BRL é comparado no MVP.
+    HttpsUrl:
+      type: string
+      format: uri
+      pattern: '^https://'
+      maxLength: 2048
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+            message: { type: string, minLength: 1 }
+            fields:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                required: [field, message]
+                additionalProperties: false
+                properties:
+                  field: { type: string, minLength: 1 }
+                  message: { type: string, minLength: 1 }
+    Pagination:
+      type: object
+      required: [page, pageSize, total]
+      additionalProperties: false
+      properties:
+        page: { type: integer, minimum: 1, maximum: 2147483647 }
+        pageSize: { type: integer, minimum: 1, maximum: 50 }
+        total: { type: integer, minimum: 0, maximum: 9007199254740991 }
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+    Password:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 128
+      writeOnly: true
+    RegisterInput:
+      type: object
+      required: [name, email, password]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { $ref: '#/components/schemas/Email' }
+        password: { $ref: '#/components/schemas/Password' }
+    LoginInput:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        password: { type: string, format: password, minLength: 1, maxLength: 128, writeOnly: true }
+    RefreshToken:
+      type: string
+      minLength: 32
+      maxLength: 512
+      pattern: '^[A-Za-z0-9_-]+$'
+    RefreshTokenInput:
+      type: object
+      required: [refreshToken]
+      additionalProperties: false
+      properties:
+        refreshToken: { $ref: '#/components/schemas/RefreshToken' }
+    User:
+      type: object
+      required: [id, name, email, role]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { $ref: '#/components/schemas/Email' }
+        role: { type: string, enum: [consumer, admin] }
+    Session:
+      type: object
+      required: [user, accessToken, refreshToken, tokenType, expiresIn, refreshExpiresAt]
+      additionalProperties: false
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        accessToken: { type: string, minLength: 1 }
+        refreshToken: { $ref: '#/components/schemas/RefreshToken' }
+        tokenType: { const: Bearer }
+        expiresIn: { type: integer, minimum: 1, description: Segundos de validade do access token. }
+        refreshExpiresAt: { $ref: '#/components/schemas/UtcDateTime' }
+    AlertStatus:
+      type: string
+      enum: [active, paused]
+    CreateAlertInput:
+      type: object
+      required: [productId, targetPriceCents]
+      additionalProperties: false
+      properties:
+        productId: { $ref: '#/components/schemas/Uuid' }
+        targetPriceCents: { $ref: '#/components/schemas/PriceCents' }
+    UpdateAlertInput:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        targetPriceCents: { $ref: '#/components/schemas/PriceCents' }
+        status: { $ref: '#/components/schemas/AlertStatus' }
+    Alert:
+      type: object
+      required: [id, productId, targetPriceCents, currency, status, lastTriggeredAt, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        productId: { $ref: '#/components/schemas/Uuid' }
+        targetPriceCents: { $ref: '#/components/schemas/PriceCents' }
+        currency: { const: BRL }
+        status: { $ref: '#/components/schemas/AlertStatus' }
+        lastTriggeredAt:
+          anyOf:
+            - { $ref: '#/components/schemas/UtcDateTime' }
+            - { type: 'null' }
+        createdAt: { $ref: '#/components/schemas/UtcDateTime' }
+        updatedAt: { $ref: '#/components/schemas/UtcDateTime' }
+    Notification:
+      type: object
+      required: [id, type, alertId, productId, offerId, priceCents, targetPriceCents, currency, observedAt, createdAt, readAt]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        type: { const: price_target_reached }
+        alertId: { $ref: '#/components/schemas/Uuid' }
+        productId: { $ref: '#/components/schemas/Uuid' }
+        offerId: { $ref: '#/components/schemas/Uuid' }
+        priceCents: { $ref: '#/components/schemas/PriceCents' }
+        targetPriceCents: { $ref: '#/components/schemas/PriceCents' }
+        currency: { const: BRL }
+        observedAt: { $ref: '#/components/schemas/UtcDateTime' }
+        createdAt: { $ref: '#/components/schemas/UtcDateTime' }
+        readAt:
+          anyOf:
+            - { $ref: '#/components/schemas/UtcDateTime' }
+            - { type: 'null' }
+    ReadNotification:
+      allOf:
+        - { $ref: '#/components/schemas/Notification' }
+        - properties:
+            readAt: { $ref: '#/components/schemas/UtcDateTime' }
+    Category:
+      type: object
+      required: [id, name]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+    Product:
+      type: object
+      required: [id, name, brand, imageUrl, categoryId, variantAttributes, lowestEligiblePrice]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 240 }
+        brand: { type: [string, 'null'], minLength: 1, maxLength: 120 }
+        imageUrl:
+          anyOf:
+            - { $ref: '#/components/schemas/HttpsUrl' }
+            - { type: 'null' }
+        categoryId: { $ref: '#/components/schemas/Uuid' }
+        variantAttributes:
+          type: object
+          additionalProperties: { type: string, minLength: 1, maxLength: 120 }
+        lowestEligiblePrice:
+          anyOf:
+            - { $ref: '#/components/schemas/LowestEligiblePrice' }
+            - { type: 'null' }
+    LowestEligiblePrice:
+      type: object
+      required: [offerId, priceCents, currency, observedAt, validUntil]
+      additionalProperties: false
+      properties:
+        offerId: { $ref: '#/components/schemas/Uuid' }
+        priceCents: { $ref: '#/components/schemas/PriceCents' }
+        currency: { const: BRL }
+        observedAt: { $ref: '#/components/schemas/UtcDateTime' }
+        validUntil: { $ref: '#/components/schemas/UtcDateTime' }
+    Seller:
+      type: object
+      required: [id, name]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 160 }
+    Source:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { type: string, pattern: '^[a-z][a-z0-9_-]{0,63}$' }
+        name: { type: string, minLength: 1, maxLength: 160 }
+    Shipping:
+      oneOf:
+        - type: object
+          required: [status]
+          additionalProperties: false
+          properties:
+            status: { const: unknown }
+        - type: object
+          required: [status, amountCents, totalCents, deliveryScope]
+          additionalProperties: false
+          properties:
+            status: { const: quoted }
+            amountCents: { $ref: '#/components/schemas/AmountCents' }
+            totalCents: { $ref: '#/components/schemas/PriceCents' }
+            deliveryScope: { type: string, minLength: 1, maxLength: 240 }
+    Availability:
+      type: string
+      enum: [in_stock, out_of_stock, unknown]
+    ObservationTimeBasis:
+      type: string
+      enum: [provider, fetched]
+    Observation:
+      type: object
+      required: [priceCents, currency, shipping, availability, sourceUrl, observedAt, observedAtBasis, fetchedAt]
+      additionalProperties: false
+      properties:
+        priceCents:
+          anyOf:
+            - { $ref: '#/components/schemas/PriceCents' }
+            - { type: 'null' }
+        currency:
+          anyOf:
+            - { $ref: '#/components/schemas/Currency' }
+            - { type: 'null' }
+        shipping: { $ref: '#/components/schemas/Shipping' }
+        availability: { $ref: '#/components/schemas/Availability' }
+        sourceUrl: { $ref: '#/components/schemas/HttpsUrl' }
+        observedAt: { $ref: '#/components/schemas/UtcDateTime' }
+        observedAtBasis: { $ref: '#/components/schemas/ObservationTimeBasis' }
+        fetchedAt: { $ref: '#/components/schemas/UtcDateTime' }
+      if:
+        properties:
+          priceCents: { type: 'null' }
+      then:
+        properties:
+          shipping:
+            properties:
+              status: { const: unknown }
+      else:
+        properties:
+          currency: { $ref: '#/components/schemas/Currency' }
+    Offer:
+      type: object
+      required: [id, productId, seller, source, latest, validUntil, freshness, eligible]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        productId: { $ref: '#/components/schemas/Uuid' }
+        seller: { $ref: '#/components/schemas/Seller' }
+        source: { $ref: '#/components/schemas/Source' }
+        latest: { $ref: '#/components/schemas/Observation' }
+        validUntil: { $ref: '#/components/schemas/UtcDateTime' }
+        freshness: { type: string, enum: [fresh, expired] }
+        eligible: { type: boolean }
+    Snapshot:
+      type: object
+      required: [id, offerId, seller, source, observation]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        offerId: { $ref: '#/components/schemas/Uuid' }
+        seller: { $ref: '#/components/schemas/Seller' }
+        source: { $ref: '#/components/schemas/Source' }
+        observation: { $ref: '#/components/schemas/Observation' }
+    SnapshotInput:
+      type: object
+      required: [observation, reason]
+      additionalProperties: false
+      properties:
+        observation: { $ref: '#/components/schemas/Observation' }
+        reason: { type: string, minLength: 1, maxLength: 240 }
+    UserEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: '#/components/schemas/User' }
+    SessionEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: '#/components/schemas/Session' }
+    AlertEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: '#/components/schemas/Alert' }
+    ReadNotificationEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: '#/components/schemas/ReadNotification' }
+    ProductEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: '#/components/schemas/Product' }
+    SnapshotEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data: { $ref: '#/components/schemas/Snapshot' }
+    AlertList:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Alert' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    NotificationList:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Notification' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    CategoryList:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Category' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    ProductList:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Product' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    OfferList:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Offer' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+    SnapshotList:
+      type: object
+      required: [data, meta]
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Snapshot' }
+        meta: { $ref: '#/components/schemas/Pagination' }
+  examples:
+    User:
+      value:
+        data: &consumer
+          id: d0000000-0000-4000-8000-000000000001
+          name: Ana Silva
+          email: ana@example.com
+          role: consumer
+    Session:
+      value:
+        data:
+          user: *consumer
+          accessToken: jwt-ficticio-para-exemplo
+          refreshToken: token-rotacionado-ficticio-para-exemplo
+          tokenType: Bearer
+          expiresIn: 900
+          refreshExpiresAt: '2027-01-04T12:00:00Z'
+    Alert:
+      value:
+        data:
+          id: e0000000-0000-4000-8000-000000000001
+          productId: a0000000-0000-4000-8000-000000000001
+          targetPriceCents: 199900
+          currency: BRL
+          status: active
+          lastTriggeredAt: null
+          createdAt: '2026-12-05T11:00:00Z'
+          updatedAt: '2026-12-05T11:00:00Z'
+    PausedAlert:
+      value:
+        data: &pausedAlert
+          id: e0000000-0000-4000-8000-000000000001
+          productId: a0000000-0000-4000-8000-000000000001
+          targetPriceCents: 199900
+          currency: BRL
+          status: paused
+          lastTriggeredAt: '2026-12-05T12:01:00Z'
+          createdAt: '2026-12-05T11:00:00Z'
+          updatedAt: '2026-12-05T12:05:00Z'
+    AlertList:
+      value:
+        data: [*pausedAlert]
+        meta: { page: 1, pageSize: 20, total: 1 }
+    NotificationList:
+      value:
+        data:
+          -
+            id: f0000000-0000-4000-8000-000000000001
+            type: price_target_reached
+            alertId: e0000000-0000-4000-8000-000000000001
+            productId: a0000000-0000-4000-8000-000000000001
+            offerId: b0000000-0000-4000-8000-000000000001
+            priceCents: 189900
+            targetPriceCents: 199900
+            currency: BRL
+            observedAt: '2026-12-05T12:00:00Z'
+            createdAt: '2026-12-05T12:01:00Z'
+            readAt: null
+        meta: { page: 1, pageSize: 20, total: 1 }
+    ReadNotification:
+      value:
+        data:
+          id: f0000000-0000-4000-8000-000000000001
+          type: price_target_reached
+          alertId: e0000000-0000-4000-8000-000000000001
+          productId: a0000000-0000-4000-8000-000000000001
+          offerId: b0000000-0000-4000-8000-000000000001
+          priceCents: 189900
+          targetPriceCents: 199900
+          currency: BRL
+          observedAt: '2026-12-05T12:00:00Z'
+          createdAt: '2026-12-05T12:01:00Z'
+          readAt: '2026-12-05T12:15:00Z'
+    CategoryList:
+      value:
+        data: [{ id: c0000000-0000-4000-8000-000000000001, name: Celulares }]
+        meta: { page: 1, pageSize: 20, total: 1 }
+    Product:
+      value:
+        data: &product
+          id: a0000000-0000-4000-8000-000000000001
+          name: Telefone Exemplo 128 GB
+          brand: Marca Exemplo
+          imageUrl: null
+          categoryId: c0000000-0000-4000-8000-000000000001
+          variantAttributes: { storage: 128 GB, color: azul, condition: novo }
+          lowestEligiblePrice:
+            offerId: b0000000-0000-4000-8000-000000000001
+            priceCents: 189900
+            currency: BRL
+            observedAt: '2026-12-05T12:00:00Z'
+            validUntil: '2026-12-05T18:00:00Z'
+    ProductWithoutPrice:
+      value:
+        data:
+          id: a0000000-0000-4000-8000-000000000001
+          name: Telefone Exemplo 128 GB
+          brand: Marca Exemplo
+          imageUrl: null
+          categoryId: c0000000-0000-4000-8000-000000000001
+          variantAttributes: { storage: 128 GB, color: azul, condition: novo }
+          lowestEligiblePrice: null
+    ProductList:
+      value:
+        data: [*product]
+        meta: { page: 1, pageSize: 20, total: 1 }
+    OfferList:
+      value:
+        data:
+          - id: b0000000-0000-4000-8000-000000000001
+            productId: a0000000-0000-4000-8000-000000000001
+            seller: &seller { id: b0000000-0000-4000-8000-000000000009, name: Loja Exemplo }
+            source: &source { code: example, name: Fonte fictícia }
+            latest: &observation
+              priceCents: 189900
+              currency: BRL
+              availability: in_stock
+              shipping: { status: unknown }
+              sourceUrl: https://example.com/ofertas/telefone-128-azul
+              observedAt: '2026-12-05T12:00:00Z'
+              observedAtBasis: provider
+              fetchedAt: '2026-12-05T12:01:00Z'
+            validUntil: '2026-12-05T18:00:00Z'
+            freshness: fresh
+            eligible: true
+          - id: b0000000-0000-4000-8000-000000000002
+            productId: a0000000-0000-4000-8000-000000000001
+            seller: { id: b0000000-0000-4000-8000-000000000008, name: Outra Loja Exemplo }
+            source: *source
+            latest:
+              priceCents: 179900
+              currency: BRL
+              availability: in_stock
+              sourceUrl: https://example.com/ofertas/telefone-128-azul-2
+              observedAt: '2026-12-04T12:00:00Z'
+              fetchedAt: '2026-12-04T12:00:00Z'
+              observedAtBasis: fetched
+              shipping: { status: quoted, amountCents: 1590, totalCents: 181490, deliveryScope: Fortaleza - CE }
+            validUntil: '2026-12-04T18:00:00Z'
+            freshness: expired
+            eligible: false
+        meta: { page: 1, pageSize: 20, total: 2 }
+    SnapshotInput:
+      value:
+        observation: *observation
+        reason: Restaurar observação documentada no atendimento EXEMPLO-01
+    Snapshot:
+      value:
+        data: &snapshot
+          id: a0000000-0000-4000-8000-000000000009
+          offerId: b0000000-0000-4000-8000-000000000001
+          seller: *seller
+          source: *source
+          observation: *observation
+    SnapshotList:
+      value:
+        data: [*snapshot]
+        meta: { page: 1, pageSize: 20, total: 1 }
+    EmptyList:
+      value: { data: [], meta: { page: 1, pageSize: 20, total: 0 } }

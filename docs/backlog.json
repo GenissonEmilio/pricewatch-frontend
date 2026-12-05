@@ -1,0 +1,669 @@
+{
+  "date": "2026-11-21",
+  "team": {
+    "F1": {
+      "name": "Jośe Herbert",
+      "login": "Jose-Herbert-13",
+      "label": "herbert",
+      "reviewer": "F2"
+    },
+    "F2": {
+      "name": "Jóse Augusto",
+      "login": "Augusto-Junior12",
+      "label": "augusto",
+      "reviewer": "F1"
+    },
+    "B1": {
+      "name": "Genisson Emilio",
+      "login": "GenissonEmilio",
+      "label": "genisson",
+      "reviewer": "B2"
+    },
+    "B2": {
+      "name": "Felipe Menezes",
+      "login": "felipmz",
+      "label": "felipe",
+      "reviewer": "B1"
+    }
+  },
+  "tasks": [
+    {
+      "id": "FE-001",
+      "title": "Inicializar o app e a navegação",
+      "role": "F1",
+      "deps": [],
+      "work": "Preparar React Native com Expo e TypeScript, navegação inicial, configuração por ambiente e lockfile. Definir checks de tipos, lint e testes que possam rodar no CI.",
+      "acceptance": "Herbert e Augusto conseguem executar o app em Android a partir de instalação limpa; versões e comandos ficam registrados; há rotas para os dois domínios e configuração pública da API sem segredos.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fundacao",
+      "milestone": 0,
+      "priority": "P0",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fundacao",
+        "prioridade:P0",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-002",
+      "title": "Definir os fluxos do consumidor e o mapa de telas",
+      "role": "F2",
+      "deps": [],
+      "work": "Desenhar conta, catálogo, busca, produto, comparação, histórico, alertas e notificações. Incluir origem, atualização e indisponibilidade dos preços.",
+      "acceptance": "A navegação cobre o uso diário, a volta entre telas, preço desatualizado, sessão expirada e produto sem ofertas. Herbert e Augusto revisam os mesmos fluxos.",
+      "size": "P",
+      "repo": "pricewatch-frontend",
+      "phase": "fundacao",
+      "milestone": 0,
+      "priority": "P0",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fundacao",
+        "prioridade:P0",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-003",
+      "title": "Criar componentes e estados comuns",
+      "role": "F2",
+      "deps": [
+        "FE-001",
+        "FE-002"
+      ],
+      "work": "Implementar botão, campo, cartão, confirmação e estados de carregamento, erro e lista vazia; F1 consolida o uso compartilhado.",
+      "acceptance": "As duas frentes reutilizam os componentes; botões tratam desabilitado/carregando; campos possuem rótulos e mensagens acessíveis.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fundacao",
+      "milestone": 0,
+      "priority": "P0",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fundacao",
+        "prioridade:P0",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-004",
+      "title": "Criar o cliente HTTP único",
+      "role": "F1",
+      "deps": [
+        "FE-001"
+      ],
+      "work": "Centralizar HTTP, token, timeout, erro, cancelamento e renovação de sessão. Expor adapter HTTP de produção configurado por ambiente e transporte/mock selecionado explicitamente apenas em desenvolvimento/testes. Validar requisições e respostas contra snapshot versionado do contrato, sem depender de servidor backend disponível.",
+      "acceptance": "Telas não fazem HTTP avulso; uma renovação atende requisições simultâneas; 401 e 403 têm tratamentos diferentes; logout segue o contrato; tokens não aparecem em logs. Testes do cliente real contra mock HTTP verificam método, path, query, headers, payload, status e desserialização. Modo real não troca falhas por fixture; desenvolvimento/testes permitem concluir a issue sem API real.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fundacao",
+      "milestone": 0,
+      "priority": "P0",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fundacao",
+        "prioridade:P0",
+        "tipo:tarefa"
+      ],
+      "integration": "B1",
+      "integrationRefs": [
+        "BE-003"
+      ]
+    },
+    {
+      "id": "FE-005",
+      "title": "Definir tipos e fixtures de desenvolvimento pelo contrato",
+      "role": "F2",
+      "deps": [
+        "FE-002"
+      ],
+      "work": "Consolidar tipos de produto, oferta, alerta, usuário, sessão e notificação a partir do snapshot local versionado do OpenAPI/contrato compartilhado; registrar origem e versão. Criar adapters e respostas simuladas determinísticas, ativados explicitamente só em desenvolvimento/testes.",
+      "acceptance": "Schemas, tipos, fixtures e serialização do adapter HTTP correspondem ao snapshot registrado; o check de contrato roda sem backend vivo. Fixtures cobrem variantes, erros, vazio, indisponibilidade e preço vencido; cenários de mutação mantêm estado coerente quando necessário. Simulação é identificada; produção não habilita fixtures nem fallback automático. Provar conformidade com contrato não é declarar integração real aprovada.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fundacao",
+      "milestone": 0,
+      "priority": "P0",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fundacao",
+        "prioridade:P0",
+        "tipo:tarefa"
+      ],
+      "integration": "B2",
+      "integrationRefs": [
+        "BE-003"
+      ]
+    },
+    {
+      "id": "FE-006",
+      "title": "Implementar cadastro",
+      "role": "F1",
+      "deps": [
+        "FE-003",
+        "FE-004",
+        "FE-005"
+      ],
+      "work": "Criar formulário com nome, e-mail, senha e confirmação; conectar POST /auth/register.",
+      "acceptance": "Validação apresenta erros por campo; toques repetidos não duplicam envio; e-mail já cadastrado é tratado; navegação segue a resposta contratada.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 1,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-007",
+      "title": "Implementar login, renovação de sessão e logout",
+      "role": "F1",
+      "deps": [
+        "FE-003",
+        "FE-004",
+        "FE-005"
+      ],
+      "work": "Implementar login e restauração segura da sessão no dispositivo, consultar a conta, renovar tokens e chamar o logout da API antes de remover dados locais.",
+      "acceptance": "Senha inválida não abre área privada; renovação válida preserva o uso; sessão revogada exige novo login; logout limpa dados anteriores e a navegação não reabre a conta. Falha de rede é distinguida de credencial inválida.",
+      "size": "G",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 1,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-008",
+      "title": "Implementar a home de monitoramento",
+      "role": "F1",
+      "deps": [
+        "FE-007",
+        "FE-005"
+      ],
+      "work": "Listar alertas ativos e pausados com menor oferta elegível, alvo, estado, loja, origem e última captura; atualizar ao retornar à tela.",
+      "acceptance": "Criar ou editar atualiza a home; alertas pausados são acessíveis; contadores derivam da API. Um preço antigo não é exibido como atual, e desconto observado não é tratado como compra realizada.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 2,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-009",
+      "title": "Criar e editar alertas",
+      "role": "F1",
+      "deps": [
+        "FE-003",
+        "FE-004",
+        "FE-005",
+        "FE-007"
+      ],
+      "work": "Receber productId pela navegação, consultar o produto e enviar apenas os campos aceitos para criação/edição.",
+      "acceptance": "Máscara monetária converte para centavos inteiros; alvo e duplicidade seguem o contrato; produto não encontrado é tratado; sucesso só aparece após confirmação do serviço ativo.",
+      "size": "G",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 2,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-010",
+      "title": "Pausar, reativar e excluir alertas",
+      "role": "F1",
+      "deps": [
+        "FE-008",
+        "FE-009"
+      ],
+      "work": "Implementar ações com confirmação para exclusão e atualização do estado ativo/pausado.",
+      "acceptance": "Cancelamento não altera dados; pausa e reativação seguem a regra de rearmamento da API; exclusão é confirmada; falhas não simulam sucesso e o estado permanece após nova consulta.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 2,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-011",
+      "title": "Criar notificações e conta mínima",
+      "role": "F1",
+      "deps": [
+        "FE-007",
+        "FE-005"
+      ],
+      "work": "Listar notificações persistidas com data do evento, loja e preço; persistir leitura. Exibir nome/e-mail da conta e saída. Push será conectado na FE-024.",
+      "acceptance": "Leitura e estados persistem após reabrir; nova consulta não recria mensagens; vazio/erro são tratados. A conta mínima usa GET /users/me conforme contrato, com mock HTTP de estado coerente em desenvolvimento/testes. Não criar ações de perfil fora do contrato; a implementação do endpoint no backend não é pré-requisito para validar a tela.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 2,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-012",
+      "title": "Implementar catálogo paginado",
+      "role": "F2",
+      "deps": [
+        "FE-003",
+        "FE-004",
+        "FE-005"
+      ],
+      "work": "Listar produtos por id estável, categoria e menor preço fornecido pela API; integrar carregamento de páginas.",
+      "acceptance": "Paginação não duplica produtos; troca de filtros reinicia a página; fim da lista, falha ao carregar mais e nova tentativa funcionam.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 1,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-013",
+      "title": "Implementar busca e filtros",
+      "role": "F2",
+      "deps": [
+        "FE-012"
+      ],
+      "work": "Pesquisar por texto, categoria e faixa de preço com debounce; cancelar requisições antigas ou ignorar respostas obsoletas.",
+      "acceptance": "O último texto digitado determina o resultado, mesmo com respostas fora de ordem. Limpar filtros restaura a lista; faixa invertida é rejeitada.",
+      "size": "G",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 1,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-014",
+      "title": "Comparar ofertas reais e abrir a loja de origem",
+      "role": "F2",
+      "deps": [
+        "FE-012"
+      ],
+      "work": "Consultar produto e ofertas equivalentes; mostrar preço, moeda, loja/vendedor, disponibilidade, origem, condições conhecidas e horário de captura. Abrir o endereço validado da oferta.",
+      "acceptance": "Produto e oferta têm ids distintos; apenas variantes equivalentes são comparadas; preço/frete são apresentados conforme os dados existentes; link ausente ou inválido não gera botão sem ação; oferta vencida fica identificada.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 1,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-015",
+      "title": "Implementar o histórico de preços",
+      "role": "F2",
+      "deps": [
+        "FE-014"
+      ],
+      "work": "Exibir capturas por período de 30/60/90 dias, com oferta/loja identificada e datas reais no eixo.",
+      "acceptance": "Trocar o período altera a consulta ou o filtro documentado. Sem histórico mostra mensagem; um ponto é mostrado sem curva inventada; séries de lojas não são ligadas como uma única série.",
+      "size": "G",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 2,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-016",
+      "title": "Conectar produto ao formulário de alerta",
+      "role": "F2",
+      "deps": [
+        "FE-001",
+        "FE-014",
+        "FE-005"
+      ],
+      "work": "Adicionar ação Monitorar que navega para a tela de F1 usando somente productId; combinar o retorno ao fluxo anterior.",
+      "acceptance": "O alerta recebe o produto correto; trocar a loja mais barata não muda a identidade do produto. O fluxo usa fixture enquanto FE-009 não estiver disponível.",
+      "size": "P",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 2,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-017",
+      "title": "Tratar ausência de dados e validade dos preços",
+      "role": "F2",
+      "deps": [
+        "FE-012",
+        "FE-013",
+        "FE-014",
+        "FE-015"
+      ],
+      "work": "Concluir estados de erro, vazio, atualização e preço vencido; mostrar fonte e data da captura. Não indicar monitoramento instantâneo quando o provedor usa atualização periódica.",
+      "acceptance": "Falha permite nova tentativa sem substituir preço por fixture. Disponibilidade e validade seguem a API; ausência de histórico não desenha curva falsa; frequência de atualização é comunicada corretamente.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "fluxo",
+      "milestone": 2,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:fluxo",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-018",
+      "title": "Preparar integração de conta e alertas com B1 pelo contrato",
+      "role": "F1",
+      "deps": [
+        "FE-006",
+        "FE-007",
+        "FE-008",
+        "FE-009",
+        "FE-010",
+        "FE-011"
+      ],
+      "work": "Consolidar o adapter HTTP de conta, sessão, alertas e notificações e executar o fluxo de React Native com mock HTTP aderente ao contrato versionado. Documentar configuração para API real e roteiro/evidências esperados para homologação conjunta, sem aguardar BE-023.",
+      "acceptance": "Cadastro, refresh/logout, mutações de alertas e leitura passam por chamadas HTTP verificadas contra contrato, com estado coerente após nova consulta/reabertura no cenário de teste. Cobrir erros 401/403/404/conflito/rede, renovação concorrente e payload de notificação de queda simulada explicitamente. Entregar código executável e evidências de testes do app; concluir preparação não exige backend real. Execução com API, coletor e notificações reais permanece pendente no gate de release, sem atribuir esse resultado ao mock.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "qualidade",
+      "milestone": 3,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:qualidade",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1",
+      "integrationRefs": [
+        "BE-023"
+      ]
+    },
+    {
+      "id": "FE-019",
+      "title": "Preparar integração de catálogo com B2 pelo contrato",
+      "role": "F2",
+      "deps": [
+        "FE-012",
+        "FE-013",
+        "FE-014",
+        "FE-015",
+        "FE-016",
+        "FE-017"
+      ],
+      "work": "Consolidar adapter HTTP de filtros, paginação, detalhe, comparação, histórico e validade dos preços; exercitar React Native com mock HTTP aderente ao contrato. Preparar roteiro de homologação da fonte real sem aguardar BE-024.",
+      "acceptance": "Requisições e respostas de busca, filtros, paginação, detalhe e histórico respeitam o contrato versionado; mapeamento de variante, loja, moeda, origem e timestamps é verificado com cenários controlados. Simular nova observação e recarga para validar a atualização da UI; falha não vira produto fictício no modo real. É possível concluir a preparação sem API ou fonte real; chegada de captura real ao app e procedência da fonte serão comprovadas no gate de release.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "qualidade",
+      "milestone": 3,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:qualidade",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2",
+      "integrationRefs": [
+        "BE-024"
+      ]
+    },
+    {
+      "id": "FE-020",
+      "title": "Testar sessão e monitoramento",
+      "role": "F1",
+      "deps": [
+        "FE-007",
+        "FE-009",
+        "FE-010",
+        "FE-011"
+      ],
+      "work": "Automatizar cenários relevantes de formulários, sessão, mutações e leitura usando Jest/jest-expo e React Native Testing Library.",
+      "acceptance": "Cobrir login inválido, refresh concorrente, revogação/logout, erro ao salvar alvo e leitura persistida; testes usam dependências controladas e não exigem marketplace online.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "qualidade",
+      "milestone": 3,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:qualidade",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1"
+    },
+    {
+      "id": "FE-021",
+      "title": "Testar busca e histórico",
+      "role": "F2",
+      "deps": [
+        "FE-013",
+        "FE-015",
+        "FE-016"
+      ],
+      "work": "Automatizar filtros, respostas fora de ordem, paginação e estados de histórico; registrar teste do fluxo de seleção.",
+      "acceptance": "Cobrir resposta antiga, reinício de paginação e histórico vazio/um ponto. Os testes verificam o comportamento percebido pelo usuário.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "qualidade",
+      "milestone": 3,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:qualidade",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-022",
+      "title": "Revisar acessibilidade e fluxo completo do app",
+      "role": "F2",
+      "deps": [
+        "FE-018",
+        "FE-019"
+      ],
+      "work": "Consolidar revisão em dois tamanhos Android, com F1 revisando sua frente; executar em dupla roteiro completo usando adapters explicitamente selecionados e mock HTTP conforme contrato, sem dependência de backend ou provedor disponível. Preparar o roteiro E2E real do release.",
+      "acceptance": "Fluxos funcionam em dois tamanhos Android com teclado e TalkBack; carregamento e listas têm limites medidos; cenários controlados de produto, histórico, alerta e notificação atravessam o fluxo do app com IDs e dados coerentes. Registrar ambiente simulado e testes executados; a preparação pode ser concluída isoladamente. Preço de fonte real chegando ao histórico/alerta fica no gate de release e não é considerado aprovado por fixtures.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "qualidade",
+      "milestone": 3,
+      "priority": "P1",
+      "labels": [
+        "responsavel:augusto",
+        "papel:F2",
+        "fase:qualidade",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B2"
+    },
+    {
+      "id": "FE-023",
+      "title": "Preparar a primeira versão instalável e a operação do app",
+      "role": "F1",
+      "deps": [
+        "FE-020",
+        "FE-021",
+        "FE-022"
+      ],
+      "work": "Documentar instalação, build, ambientes e configuração pública; gerar e validar versão instalável de desenvolvimento com modo simulado explicitamente identificado e adapter HTTP pronto para API real. Consolidar checklist de homologação/release independente do encerramento desta preparação, sem aguardar BE-026.",
+      "acceptance": "Outro integrante instala e usa a versão de desenvolvimento sem o computador do autor e sem backend real; tipos, lint e testes passam; configuração por ambiente e ausência de fallback no modo real são verificadas. Guia registra limitações, falhas, versão do contrato e evidências simuladas. Fechamento desta preparação é permitido isoladamente; distribuição/declaração de versão integrada pronta exige gate com app, API, PostgreSQL e fonte reais.",
+      "size": "M",
+      "repo": "pricewatch-frontend",
+      "phase": "qualidade",
+      "milestone": 3,
+      "priority": "P1",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:qualidade",
+        "prioridade:P1",
+        "tipo:tarefa"
+      ],
+      "integration": "B1",
+      "integrationRefs": [
+        "BE-026"
+      ]
+    },
+    {
+      "id": "FE-024",
+      "title": "Receber notificações push e abrir o produto correto",
+      "role": "F1",
+      "deps": [
+        "FE-011",
+        "FE-023"
+      ],
+      "work": "Implementar permissões e navegação autenticada ao abrir push, com portas para SDK nativo e registro/remoção HTTP do dispositivo. Exercitar payloads e respostas com adapters/mocks explícitos de desenvolvimento/testes, sem aguardar BE-032; registrar proposta versionada de contrato de dispositivos quando ainda não houver operação publicada no OpenAPI.",
+      "acceptance": "Permissão negada não quebra uso; registro/remoção e logout emitem as chamadas contratadas; toque/payload abre produto correto após validar sessão. Validar build de desenvolvimento e aparelho real com eventos controlados, token inválido e mensagem duplicada; distinguir injeção local de entrega pelo provedor. Preparação pode ser concluída sem backend de push; entrega remota real e reconciliação do contrato com BE-032 são gate obrigatório antes de liberar M4.",
+      "size": "G",
+      "repo": "pricewatch-frontend",
+      "phase": "push",
+      "milestone": 4,
+      "priority": "P2",
+      "labels": [
+        "responsavel:herbert",
+        "papel:F1",
+        "fase:push",
+        "prioridade:P2",
+        "tipo:tarefa"
+      ],
+      "integration": "B1",
+      "integrationRefs": [
+        "BE-032"
+      ]
+    }
+  ],
+  "order": [
+    "FE-001",
+    "FE-002",
+    "FE-003",
+    "FE-004",
+    "FE-005",
+    "FE-006",
+    "FE-007",
+    "FE-008",
+    "FE-009",
+    "FE-010",
+    "FE-011",
+    "FE-012",
+    "FE-013",
+    "FE-014",
+    "FE-015",
+    "FE-016",
+    "FE-017",
+    "FE-018",
+    "FE-019",
+    "FE-020",
+    "FE-021",
+    "FE-022",
+    "FE-023",
+    "FE-024"
+  ],
+  "executionPolicy": {
+    "blockingDependencies": "Only issues in the same repository; preserve real backend data dependencies.",
+    "crossRepositoryReferences": "Informational integrationRefs; never blocked_by.",
+    "frontendValidation": "Executable screens and HTTP adapter, local versioned contract and explicit development/test mocks. No running backend required.",
+    "backendValidation": "HTTP contract tests independent of React Native; real PostgreSQL/provider evidence remains required where in scope.",
+    "releaseValidation": "App, API, PostgreSQL and real price source together; see docs/VALIDACAO_RELEASE.md. Mock tests do not certify an integrated release."
+  },
+  "repository": "pricewatch-frontend",
+  "updatedAt": "2026-12-05"
+}
