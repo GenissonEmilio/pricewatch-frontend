@@ -24,10 +24,13 @@
   "devDependencies": {
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
+    "ajv": "8",
+    "ajv-formats": "3",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.15",
+    "js-yaml": "4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -38,7 +41,8 @@
     "lint": "expo lint -- --no-error-on-unmatched-pattern",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "test:ci": "jest --ci --runInBand --passWithNoTests=false"
+    "test:ci": "jest --ci --runInBand --passWithNoTests=false",
+    "test:http": "node --test integration/http-client.mjs integration/http-request.mjs integration/session-contract.mjs"
   },
   "private": true,
   "jest": {
