@@ -80,7 +80,6 @@ export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenari
   }
 
   const transport: HttpTransport = async (rawUrl, options) => {
-    if (latencyMs) await new Promise<void>((resolve) => setTimeout(resolve, latencyMs));
     if (options.signal?.aborted) throw new Error('Requisição cancelada.');
     const url = new URL(rawUrl);
     const path = url.pathname.slice('/api/v1'.length);
@@ -91,9 +90,14 @@ export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenari
     const [operationId, definition] = matched;
     const operation = definition as Operation;
 
-    if (failure) {
-      const next = failure;
-      failure = undefined;
+    // Reserve a falha para esta chamada antes da espera simulada.
+    const next = failure;
+    failure = undefined;
+
+    if (latencyMs) await new Promise<void>((resolve) => setTimeout(resolve, latencyMs));
+    if (options.signal?.aborted) throw new Error('Requisição cancelada.');
+
+    if (next) {
       if (next.kind === 'network') throw new TypeError('Falha de rede simulada.');
       const response = operation.errors[next.status];
       if (!response) throw new Error(`HTTP ${next.status} não contratado para ${operationId}.`);
