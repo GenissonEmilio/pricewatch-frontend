@@ -1,10 +1,10 @@
 # PriceWatch Frontend React Native
 
-App React Native com Expo e TypeScript. A fundação de navegação e configuração HTTP está em `mobile/`; as telas e serviços evoluem nas issues. No produto integrado, preços informam origem, variante, disponibilidade e data de observação.
+App React Native com Expo e TypeScript. Navegação, cliente HTTP, tipos e fixtures pelo contrato estão em `mobile/`; as telas e serviços evoluem nas issues. No produto integrado, preços informam origem, variante, disponibilidade e data de observação.
 
 ## Desenvolvimento independente
 
-Frontend pode implementar e concluir suas tarefas sem aguardar o backend. O [contrato local versionado](docs/contracts/README.md) orienta tipos, cliente HTTP e mocks explícitos de desenvolvimento/testes. FE-004/005 entregam esses adapters; as telas usam o contrato mesmo com endpoints ainda planejados. Produção usa a API real e não troca falhas por dados fictícios.
+Frontend pode implementar e concluir suas tarefas sem aguardar o backend. O [contrato local versionado](docs/contracts/README.md) orienta tipos, cliente HTTP e mocks explícitos de desenvolvimento/testes. FE-004/005 implementam esses adapters; as telas usam o contrato mesmo com endpoints ainda planejados. Produção usa a API real e não troca falhas por dados fictícios.
 
 - [Backlog e dependências internas](docs/BACKLOG.md).
 - [Regras de trabalho paralelo](docs/DESENVOLVIMENTO_PARALELO.md).
@@ -32,8 +32,15 @@ EXPO_PUBLIC_API_TRANSPORT=mock npm start -- --go
 ```
 
 No Expo Go, abra **Catálogo**, toque em **Consultar API**, simule
-uma falha e tente novamente. Depois alterne entre **Catálogo** e
-**Monitoramento**. A demonstração fica disponível em desenvolvimento.
+uma falha e tente novamente. Em **Cenários do contrato**, consulte produtos,
+lista vazia, ofertas sem estoque e preço vencido. **Testar sessão, alerta e
+leitura** executa login, criação/pausa/consulta/exclusão de alerta, leitura de
+notificação e logout pelo mesmo adapter HTTP. Depois alterne entre
+**Catálogo** e **Monitoramento**. A demonstração fica disponível em desenvolvimento.
+
+Os dados são fictícios e usam o relógio fixo `2026-12-05T12:15:00Z`.
+Cada cenário reinicia os dados em memória. Veja o [guia da FE-005](docs/FE-005.md)
+para consumir o adapter tipado e controlar fixtures nos testes.
 
 ## Validar o cliente HTTP
 
@@ -44,20 +51,22 @@ npm run typecheck
 npm run lint
 npm run test:ci
 npm run test:http
+npm run test:contract
 ```
 
 Os testes HTTP usam um servidor Node em `127.0.0.1` com uma porta
-livre. O teste de contrato confere requisições e respostas contra
-`docs/contracts/openapi.yaml`.
+livre. O check de contrato confere o SHA-256 do snapshot, os arquivos gerados,
+fixtures, requisições e respostas contra `docs/contracts/openapi.yaml`, sem backend.
 
 O cliente mantém a sessão em memória nesta etapa. Ele compartilha
 uma renovação entre chamadas protegidas que recebem `401`, devolve
 `403` ao chamador e limpa a sessão local no logout. Login e
 armazenamento seguro ficam na FE-007.
 
-A validação nativa desta entrega foi feita no Android com Expo Go
-e mock explícito. A validação com API, banco e fonte reais faz
-parte do checklist da versão integrada.
+A FE-004 registra validação no Android com Expo Go e mock explícito.
+A FE-005 foi validada no navegador e por exportação do bundle Android;
+a execução nativa desta alteração ainda precisa ser conferida em dispositivo.
+A validação com API, banco e fonte reais faz parte do checklist da versão integrada.
 
 Builds e testes pesados no notebook de Genisson seguem o limitador
 descrito em [CONTRIBUTING.md](CONTRIBUTING.md).

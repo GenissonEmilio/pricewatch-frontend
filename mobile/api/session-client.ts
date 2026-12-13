@@ -4,8 +4,9 @@ import {
   RequestInterruptedError,
   SessionRequiredError,
 } from './client.ts';
+import type { Session } from './contract.generated';
 
-type SessionTokens = Readonly<{ accessToken: string; refreshToken: string }>;
+type SessionTokens = Readonly<Pick<Session, 'accessToken' | 'refreshToken'>>;
 type ClientOptions = Omit<Parameters<typeof createHttpClient>[0], 'getAccessToken'>;
 type RequestArgs = Parameters<ReturnType<typeof createHttpClient>['request']>;
 

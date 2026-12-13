@@ -42,7 +42,9 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "test:ci": "jest --ci --runInBand --passWithNoTests=false",
-    "test:http": "node --test integration/http-client.mjs integration/http-request.mjs integration/session-contract.mjs"
+    "test:http": "node --test integration/http-client.mjs integration/http-request.mjs integration/session-contract.mjs",
+    "contract:generate": "node scripts/generate-contract.mjs",
+    "test:contract": "node scripts/generate-contract.mjs --check && node --test integration/fixtures-contract.mjs"
   },
   "private": true,
   "jest": {
