@@ -71,6 +71,28 @@ A validação com API, banco e fonte reais faz parte do checklist da versão int
 Builds e testes pesados no notebook de Genisson seguem o limitador
 descrito em [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Cadastro de conta (FE-006)
+
+Para testar com o backend desligado, execute:
+
+```bash
+cd mobile
+EXPO_PUBLIC_API_TRANSPORT=mock npm start -- --go
+```
+
+No Expo Go, abra **Monitoramento → Criar conta**. Confira os erros
+dos campos em branco e das senhas diferentes. Cadastre um e-mail
+fictício, volte para Monitoramento e tente cadastrá-lo novamente
+na mesma execução do app. O erro de e-mail duplicado deve aparecer
+no próprio campo.
+
+O formulário usa o adapter compartilhado para enviar
+`POST /auth/register`. O contrato retorna `201` com a conta criada,
+sem abrir uma sessão. O login será ligado na FE-007.
+
+O cadastro foi exercitado no Expo Go em Android com mock explícito.
+A validação com a API real faz parte da integração da versão.
+
 ## Equipe
 
 F1: [Jośe Herbert](https://github.com/Jose-Herbert-13). F2: [Jóse Augusto](https://github.com/Augusto-Junior12).
