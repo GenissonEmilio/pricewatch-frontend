@@ -1,15 +1,18 @@
+import type { ErrorEnvelope } from './contract.generated';
+
 type Query = Record<string, string | number | boolean | undefined>;
 
 type RequestOptions = {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   query?: Query;
   body?: unknown;
-  expectedStatus?: number;
+  expectedStatus?: number | readonly number[];
+  headers?: Record<string, string>;
   authenticated?: boolean;
   signal?: AbortSignal;
 };
 
-type HttpTransport = (url: string, options: RequestInit) => Promise<Response>;
+export type HttpTransport = (url: string, options: RequestInit) => Promise<Response>;
 
 type ClientOptions = {
   baseUrl: string;
@@ -21,12 +24,16 @@ type ClientOptions = {
 export class HttpError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly fields?: ErrorEnvelope['error']['fields'];
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, code?: string) {
+  constructor(status: number, code?: string, fields?: ErrorEnvelope['error']['fields'], retryAfterSeconds?: number) {
     super(`A API respondeu com HTTP ${status}.`);
     this.name = 'HttpError';
     this.status = status;
     this.code = code;
+    this.fields = fields;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -41,6 +48,17 @@ function readErrorCode(payload: unknown): string | undefined {
   }
 
   return typeof error.code === 'string' ? error.code : undefined;
+}
+
+function readErrorFields(payload: unknown): ErrorEnvelope['error']['fields'] {
+  if (!payload || typeof payload !== 'object' || !('error' in payload)) return;
+  const error = payload.error;
+  if (!error || typeof error !== 'object' || !('fields' in error) || !Array.isArray(error.fields)) return;
+  if (error.fields.every((field: unknown) => field && typeof field === 'object'
+    && 'field' in field && typeof field.field === 'string'
+    && 'message' in field && typeof field.message === 'string')) {
+    return error.fields;
+  }
 }
 
 export class RequestInterruptedError extends Error {
@@ -109,6 +127,7 @@ export function createHttpClient({
       expectedStatus = 200,
       authenticated = false,
       signal,
+      headers: extraHeaders,
     }: RequestOptions = {},
   ): Promise<unknown> {
     const url = new URL(`${base}${path}`);
@@ -119,7 +138,7 @@ export function createHttpClient({
       }
     }
 
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { ...extraHeaders, Accept: 'application/json' };
 
     if (authenticated) {
       const token = getAccessToken();
@@ -139,9 +158,12 @@ export function createHttpClient({
     return withRequestTimeout(async (requestSignal) => {
       const response = await transport(url.toString(), { ...options, signal: requestSignal });
 
-      if (!response.ok || response.status !== expectedStatus) {
+      const statuses = typeof expectedStatus === 'number' ? [expectedStatus] : expectedStatus;
+      if (!response.ok || !statuses.includes(response.status)) {
         const payload: unknown = await response.json().catch(() => undefined);
-        throw new HttpError(response.status, readErrorCode(payload));
+        const retryAfter = Number(response.headers.get('Retry-After'));
+        throw new HttpError(response.status, readErrorCode(payload), readErrorFields(payload),
+          Number.isInteger(retryAfter) && retryAfter > 0 ? retryAfter : undefined);
       }
 
       if (response.status === 204) {

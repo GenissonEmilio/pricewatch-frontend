@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, StyleSheet } from 'react-native';
+import { Button, ScrollView, StyleSheet } from 'react-native';
 
 import { apiClient, isMockApi, simulateNextApiFailure } from '@/api/app-client';
 import { Text, View } from '@/components/Themed';
 import { apiConfig } from '@/config/api';
+import { ContractDemo } from '@/components/ContractDemo';
 
 export default function CatalogoScreen() {
   const [message, setMessage] = useState('Consulte a API de teste.');
@@ -37,7 +38,7 @@ export default function CatalogoScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Catálogo</Text>
 
       <Text style={styles.description}>
@@ -56,13 +57,14 @@ export default function CatalogoScreen() {
           <Button title="Simular falha" disabled={loading} onPress={() => void checkHealth(true)} />
         </View>
       )}
-    </View>
+      {isMockApi && <ContractDemo />}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
