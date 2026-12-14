@@ -16,16 +16,15 @@ export default function TabLayout() {
     >
       <Tabs.Screen
         name="catalogo"
-        options={{
-          title: 'Catálogo',
-        }}
+        options={{ title: 'Catálogo' }}
       />
-
       <Tabs.Screen
         name="monitoramento"
-        options={{
-          title: 'Monitoramento',
-        }}
+        options={{ title: 'Monitoramento' }}
+      />
+      <Tabs.Screen
+        name="notificacoes"
+        options={{ title: 'Notificações' }}
       />
     </Tabs>
   );
