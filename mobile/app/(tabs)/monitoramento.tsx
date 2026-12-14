@@ -4,8 +4,9 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import { apiClient, isMockApi, mockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
+import type { Alert } from '@/api/contract.generated';
 import { Text, View } from '@/components/Themed';
-import { AppButton, AppCard, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, AppCard, ConfirmDialog, ScreenState, uiColors } from '@/components/ui';
 import {
   loadMonitoring,
   selectCurrentOffer,
@@ -19,6 +20,12 @@ type HomeState =
   | { kind: 'loading' }
   | { kind: 'error' }
   | { kind: 'ready'; data: MonitoringData };
+
+type AlertAction =
+  | { kind: 'status'; alert: Alert }
+  | { kind: 'delete'; id: string };
+
+type DeleteTarget = { id: string; productName?: string };
 
 const currency = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -34,7 +41,12 @@ export default function MonitoramentoScreen() {
     kind: apiClient?.getSession() ? 'loading' : 'signed-out',
   }));
   const [now, setNow] = useState(Date.now);
+  const [pendingAlertId, setPendingAlertId] = useState<string>();
+  const [actionError, setActionError] = useState<string>();
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>();
+  const [simulateActionFailure, setSimulateActionFailure] = useState(false);
   const activeRequest = useRef<AbortController | undefined>(undefined);
+  const activeMutation = useRef<AbortController | undefined>(undefined);
 
   const load = useCallback(async () => {
     activeRequest.current?.abort();
@@ -68,8 +80,15 @@ export default function MonitoramentoScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => {
+    setActionError(undefined);
     void load();
-    return () => activeRequest.current?.abort();
+    return () => {
+      activeRequest.current?.abort();
+      activeMutation.current?.abort();
+      activeMutation.current = undefined;
+      setPendingAlertId(undefined);
+      setDeleteTarget(undefined);
+    };
   }, [load]));
 
   useEffect(() => {
@@ -88,6 +107,55 @@ export default function MonitoramentoScreen() {
     const timer = setTimeout(() => setNow(Date.now()), delay);
     return () => clearTimeout(timer);
   }, [now, state]);
+
+  async function runAction(action: AlertAction) {
+    if (!priceWatchApi || activeMutation.current) return;
+
+    const controller = new AbortController();
+    const path = { id: action.kind === 'delete' ? action.id : action.alert.id };
+    activeMutation.current = controller;
+    setPendingAlertId(path.id);
+    setActionError(undefined);
+
+    try {
+      if (isMockApi && simulateActionFailure) {
+        setSimulateActionFailure(false);
+        simulateNextApiFailure();
+      }
+
+      if (action.kind === 'delete') {
+        await priceWatchApi.call('deleteAlert', { path, signal: controller.signal });
+      } else {
+        const status = action.alert.status === 'active' ? 'paused' : 'active';
+        await priceWatchApi.call('updateAlert', {
+          path,
+          body: { status },
+          signal: controller.signal,
+        });
+      }
+
+      if (!controller.signal.aborted) {
+        if (action.kind === 'delete') setDeleteTarget(undefined);
+        await load();
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (action.kind === 'delete') setDeleteTarget(undefined);
+
+      if (error instanceof SessionRequiredError || !apiClient?.getSession()) {
+        await load();
+      } else {
+        setActionError(action.kind === 'delete'
+          ? 'Não foi possível excluir o alerta. Tente novamente.'
+          : 'Não foi possível alterar o estado do alerta. Tente novamente.');
+      }
+    } finally {
+      if (activeMutation.current === controller) {
+        activeMutation.current = undefined;
+        setPendingAlertId(undefined);
+      }
+    }
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -122,12 +190,16 @@ export default function MonitoramentoScreen() {
       )}
       {state.kind === 'ready' && (
         <>
+          {actionError && <ScreenState kind="error" title={actionError} />}
           <AlertSection
             title="Alertas ativos"
             group={state.data.active}
             products={state.data.products}
             statusLabel="Ativo"
             now={isMockApi ? undefined : now}
+            pendingAlertId={pendingAlertId}
+            onToggle={(alert) => void runAction({ kind: 'status', alert })}
+            onDelete={setDeleteTarget}
           />
           <AlertSection
             title="Alertas pausados"
@@ -135,12 +207,22 @@ export default function MonitoramentoScreen() {
             products={state.data.products}
             statusLabel="Pausado"
             now={isMockApi ? undefined : now}
+            pendingAlertId={pendingAlertId}
+            onToggle={(alert) => void runAction({ kind: 'status', alert })}
+            onDelete={setDeleteTarget}
           />
           {isMockApi && (
             <>
               <AppButton
+                label={simulateActionFailure ? 'Desmarcar falha na próxima ação' : 'Simular falha na próxima ação'}
+                variant="secondary"
+                disabled={pendingAlertId !== undefined}
+                onPress={() => setSimulateActionFailure((value) => !value)}
+              />
+              <AppButton
                 label="Simular preço vencido"
                 variant="secondary"
+                disabled={pendingAlertId !== undefined}
                 onPress={() => {
                   mockApi?.advanceTime(24 * 60 * 60 * 1000);
                   void load();
@@ -149,6 +231,7 @@ export default function MonitoramentoScreen() {
               <AppButton
                 label="Simular falha na consulta"
                 variant="secondary"
+                disabled={pendingAlertId !== undefined}
                 onPress={() => {
                   simulateNextApiFailure();
                   void load();
@@ -158,16 +241,44 @@ export default function MonitoramentoScreen() {
           )}
         </>
       )}
+      {deleteTarget && (
+        <ConfirmDialog
+          visible
+          title="Excluir alerta?"
+          message={deleteTarget.productName
+            ? `Você deixará de acompanhar o preço de ${deleteTarget.productName}.`
+            : 'Você deixará de acompanhar o preço deste produto.'}
+          confirmLabel="Confirmar exclusão"
+          destructive
+          loading={pendingAlertId !== undefined}
+          onCancel={() => {
+            if (!activeMutation.current) setDeleteTarget(undefined);
+          }}
+          onConfirm={() => void runAction({ kind: 'delete', id: deleteTarget.id })}
+        />
+      )}
     </ScrollView>
   );
 }
 
-function AlertSection({ title, group, products, statusLabel, now }: {
+function AlertSection({
+  title,
+  group,
+  products,
+  statusLabel,
+  now,
+  pendingAlertId,
+  onToggle,
+  onDelete,
+}: {
   title: string;
   group: AlertGroup;
   products: MonitoringData['products'];
   statusLabel: string;
   now?: number;
+  pendingAlertId?: string;
+  onToggle: (alert: Alert) => void;
+  onDelete: (target: DeleteTarget) => void;
 }) {
   return (
     <View style={styles.section}>
@@ -214,8 +325,25 @@ function AlertSection({ title, group, products, statusLabel, now }: {
                 href={{ pathname: '/alertas/editar/[alertId]', params: { alertId: alert.id } }}
                 asChild
               >
-                <AppButton label="Editar alerta" variant="secondary" />
+                <AppButton
+                  label="Editar alerta"
+                  variant="secondary"
+                  disabled={pendingAlertId !== undefined}
+                />
               </Link>
+              <AppButton
+                label={alert.status === 'active' ? 'Pausar alerta' : 'Reativar alerta'}
+                variant="secondary"
+                loading={pendingAlertId === alert.id}
+                disabled={pendingAlertId !== undefined}
+                onPress={() => onToggle(alert)}
+              />
+              <AppButton
+                label="Excluir alerta"
+                variant="danger"
+                disabled={pendingAlertId !== undefined}
+                onPress={() => onDelete({ id: alert.id, productName: product?.name })}
+              />
             </AppCard>
           );
         })
