@@ -1,6 +1,6 @@
 import type { ApiOperations } from './contract.generated';
 import { operations } from './operations.generated.ts';
-import type { createSessionClient } from './session-client';
+import { parseSessionTokens, type createSessionClient } from './session-client.ts';
 
 type SessionClient = ReturnType<typeof createSessionClient>;
 type OperationName = keyof ApiOperations;
@@ -17,7 +17,10 @@ type WireInput = {
 
 /** Mesmo adapter e serialização para transporte real e simulado. */
 export function createApiAdapter(client: SessionClient) {
-  async function call<K extends OperationName>(operationId: K, ...args: Args<K>): Promise<ApiOperations[K]['output']> {
+  async function call<K extends OperationName>(
+    operationId: K,
+    ...args: Args<K>
+  ): Promise<ApiOperations[K]['output']> {
     const operation = operations[operationId];
     const input = (args[0] ?? {}) as WireInput;
     const path = operation.path.replace(/\{(\w+)\}/g, (_, name: string) => {
@@ -44,7 +47,9 @@ export function createApiAdapter(client: SessionClient) {
     call,
     async login(input: Input<'login'>['body'], signal?: AbortSignal) {
       const response = await call('login', { body: input, signal });
-      client.setSession(response.data);
+      const tokens = parseSessionTokens(response.data);
+      if (!tokens) throw new Error('Resposta de login incompatível com o contrato.');
+      await client.setSession(tokens);
       return response;
     },
     logout: client.logout,

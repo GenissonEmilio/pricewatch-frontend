@@ -1,22 +1,18 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
+import { apiClient } from '@/api/app-client';
 import { useColorScheme } from '@/components/useColorScheme';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+export { ErrorBoundary } from 'expo-router';
 
 export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
   anchor: '(tabs)',
 };
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -24,20 +20,38 @@ export default function RootLayout() {
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
+  const [restoration, setRestoration] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
+    let active = true;
+
+    async function restore() {
+      try {
+        await apiClient?.restoreSession();
+        if (active) setRestoration('ready');
+      } catch {
+        if (active) {
+          void SplashScreen.hideAsync();
+          setRestoration('error');
+        }
+      }
     }
-  }, [loaded]);
 
-  if (!loaded) {
-    return null;
-  }
+    void restore();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (error) {
+      void SplashScreen.hideAsync();
+      throw error;
+    }
+
+    if (loaded && restoration === 'ready') void SplashScreen.hideAsync();
+  }, [loaded, restoration, error]);
+
+  if (restoration === 'error') throw new Error('Não foi possível ler a sessão salva no dispositivo.');
+  if (!loaded || restoration === 'loading') return null;
 
   return <RootLayoutNav />;
 }
