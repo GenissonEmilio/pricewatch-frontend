@@ -1,6 +1,6 @@
 // Gerado por npm run contract:generate. Não editar manualmente.
-// GenissonEmilio/pricewatch-backend@5facbc542a6b013330e1d2c8bd229af100e3b6b2 / docs/openapi.yaml
-// OpenAPI 3.1.0; API 1.0.0; SHA-256 5158849db13a6bbd8f99e68cc457282799911addbce8b1f47d113536075ca2d2
+// GenissonEmilio/pricewatch-backend@5571f4b8c1f8a4a030964797f2d5e4c4dba42540 / docs/openapi.yaml
+// OpenAPI 3.1.0; API 1.0.0; SHA-256 944d3986a7f9ad7bbdf5c8dce97b59599774b534babb15156fc8ec5f90aaaf4e
 
 export const schemas = {
   "Uuid": {
@@ -400,6 +400,50 @@ export const schemas = {
         }
       }
     ]
+  },
+  "PushDeviceRegistration": {
+    "type": "object",
+    "required": [
+      "expoPushToken",
+      "platform"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "expoPushToken": {
+        "type": "string",
+        "writeOnly": true,
+        "maxLength": 255,
+        "pattern": "^(Exponent|Expo)PushToken\\[[A-Za-z0-9_-]{1,236}\\]$"
+      },
+      "platform": {
+        "type": "string",
+        "enum": [
+          "android",
+          "ios"
+        ]
+      }
+    }
+  },
+  "PushDeviceEnvelope": {
+    "type": "object",
+    "required": [
+      "data"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "data": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        }
+      }
+    }
   },
   "Category": {
     "type": "object",
