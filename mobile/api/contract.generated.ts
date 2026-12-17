@@ -1,6 +1,6 @@
 // Gerado por npm run contract:generate. Não editar manualmente.
-// GenissonEmilio/pricewatch-backend@5facbc542a6b013330e1d2c8bd229af100e3b6b2 / docs/openapi.yaml
-// OpenAPI 3.1.0; API 1.0.0; SHA-256 5158849db13a6bbd8f99e68cc457282799911addbce8b1f47d113536075ca2d2
+// GenissonEmilio/pricewatch-backend@5571f4b8c1f8a4a030964797f2d5e4c4dba42540 / docs/openapi.yaml
+// OpenAPI 3.1.0; API 1.0.0; SHA-256 944d3986a7f9ad7bbdf5c8dce97b59599774b534babb15156fc8ec5f90aaaf4e
 
 export type Uuid = string;
 
@@ -45,6 +45,10 @@ export type Alert = { "id": Uuid; "productId": Uuid; "targetPriceCents": PriceCe
 export type Notification = { "id": Uuid; "type": "price_target_reached"; "alertId": Uuid; "productId": Uuid; "offerId": Uuid; "priceCents": PriceCents; "targetPriceCents": PriceCents; "currency": "BRL"; "observedAt": UtcDateTime; "createdAt": UtcDateTime; "readAt": (UtcDateTime) | (null); };
 
 export type ReadNotification = (Notification) & ({ "readAt"?: UtcDateTime; });
+
+export type PushDeviceRegistration = { "expoPushToken": string; "platform": "android" | "ios"; };
+
+export type PushDeviceEnvelope = { "data": { "id": Uuid; }; };
 
 export type Category = { "id": Uuid; "name": string; };
 
@@ -109,6 +113,8 @@ export type ApiOperations = {
   deleteAlert: { input: { path: { "id": Uuid; }; signal?: AbortSignal; }; output: undefined };
   listNotifications: { input: { query?: { "page"?: number; "pageSize"?: number; "read"?: boolean; }; signal?: AbortSignal; }; output: NotificationList };
   markNotificationRead: { input: { path: { "id": Uuid; }; signal?: AbortSignal; }; output: ReadNotificationEnvelope };
+  registerPushDevice: { input: { body: PushDeviceRegistration; signal?: AbortSignal; }; output: PushDeviceEnvelope };
+  removePushDevice: { input: { path: { "id": Uuid; }; signal?: AbortSignal; }; output: undefined };
   listCategories: { input: { query?: { "page"?: number; "pageSize"?: number; }; signal?: AbortSignal; }; output: CategoryList };
   listProducts: { input: { query?: { "page"?: number; "pageSize"?: number; "q"?: string; "categoryId"?: Uuid; "minPriceCents"?: PriceCents; "maxPriceCents"?: PriceCents; }; signal?: AbortSignal; }; output: ProductList };
   getProduct: { input: { path: { "id": Uuid; }; signal?: AbortSignal; }; output: ProductEnvelope };

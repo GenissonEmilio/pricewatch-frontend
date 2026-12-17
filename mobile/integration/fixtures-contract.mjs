@@ -314,6 +314,17 @@ test('adapter administrativo serializa Idempotency-Key e aceita criação 201 e 
   }
 });
 
+test('cadastro e remoção de dispositivos respeitam a sessão no contrato simulado', async () => {
+  const { api } = setup();
+  const body = { expoPushToken: 'ExpoPushToken[fixture-dispositivo]', platform: 'android' };
+  await assert.rejects(api.call('registerPushDevice', { body }), { name: 'SessionRequiredError' });
+  await api.login(mockCredentials);
+  const registered = await api.call('registerPushDevice', { body });
+  assert.deepEqual(await api.call('registerPushDevice', { body }), registered);
+  await api.call('removePushDevice', { path: { id: registered.data.id } });
+  await api.call('removePushDevice', { path: { id: registered.data.id } });
+});
+
 after(() => {
   const expected = Object.values(contract.paths).flatMap((path) => Object.values(path).map((item) => item.operationId).filter(Boolean));
   assert.deepEqual([...covered].sort(), expected.sort(), 'Toda operação deve passar pelo check HTTP (admin: 403).');
