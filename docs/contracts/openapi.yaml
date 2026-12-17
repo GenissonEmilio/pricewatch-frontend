@@ -3,7 +3,7 @@ info:
   title: PriceWatch API
   version: 1.0.0
   description: >-
-    Contrato BE-003 proposto para revisão. A extensão x-implementation indica o
+    Contrato compartilhado pelo app e pela API. A extensão x-implementation indica o
     estágio de cada operação. Consulte CONTRATO_API.md para as regras de domínio.
 servers:
   - url: /api/v1
@@ -38,7 +38,7 @@ paths:
   /health/ready:
     get:
       operationId: getReadiness
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Operação]
       summary: Verificar se a API pode receber tráfego
       description: Verifica o acesso ao PostgreSQL. Não verifica o provedor de preços.
@@ -63,7 +63,7 @@ paths:
   /auth/register:
     post:
       operationId: register
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Conta]
       summary: Cadastrar uma conta comum
       requestBody:
@@ -80,7 +80,7 @@ paths:
   /auth/login:
     post:
       operationId: login
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Conta]
       summary: Iniciar uma sessão
       requestBody:
@@ -97,7 +97,7 @@ paths:
   /auth/refresh:
     post:
       operationId: refreshSession
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Conta]
       summary: Renovar uma sessão e rotacionar o refresh token
       requestBody: { $ref: '#/components/requestBodies/RefreshToken' }
@@ -109,7 +109,7 @@ paths:
   /auth/logout:
     post:
       operationId: logout
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Conta]
       summary: Encerrar a sessão identificada pelo refresh token
       requestBody: { $ref: '#/components/requestBodies/RefreshToken' }
@@ -120,7 +120,7 @@ paths:
   /users/me:
     get:
       operationId: getCurrentUser
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Conta]
       summary: Consultar a conta da sessão
       security: [{ bearerAuth: [] }]
@@ -130,7 +130,7 @@ paths:
   /alerts:
     get:
       operationId: listAlerts
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Alertas]
       summary: Listar alertas do usuário, incluindo pausados
       security: [{ bearerAuth: [] }]
@@ -154,7 +154,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       operationId: createAlert
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Alertas]
       summary: Criar um alerta ativo para uma variante
       security: [{ bearerAuth: [] }]
@@ -175,7 +175,7 @@ paths:
       - { $ref: '#/components/parameters/ResourceId' }
     get:
       operationId: getAlert
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Alertas]
       summary: Consultar um alerta do usuário
       security: [{ bearerAuth: [] }]
@@ -186,7 +186,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       operationId: updateAlert
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Alertas]
       summary: Alterar o alvo, pausar ou reativar um alerta
       security: [{ bearerAuth: [] }]
@@ -213,7 +213,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       operationId: deleteAlert
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Alertas]
       summary: Excluir um alerta do usuário
       security: [{ bearerAuth: [] }]
@@ -225,7 +225,7 @@ paths:
   /notifications:
     get:
       operationId: listNotifications
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Notificações]
       summary: Listar notificações persistidas do usuário
       security: [{ bearerAuth: [] }]
@@ -251,7 +251,7 @@ paths:
   /notifications/{id}/read:
     patch:
       operationId: markNotificationRead
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Notificações]
       summary: Marcar notificação própria como lida
       description: A requisição não envia corpo. Repetições preservam o primeiro readAt.
@@ -269,10 +269,55 @@ paths:
         '400': { $ref: '#/components/responses/InvalidInput' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /devices:
+    post:
+      operationId: registerPushDevice
+      x-implementation: implemented
+      tags: [Notificações]
+      summary: Vincular um dispositivo à sessão autenticada
+      description: Cadastre depois da permissão no aparelho. Repetir o cadastro do mesmo token na sessão preserva o ID.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushDeviceRegistration' }
+            example: { expoPushToken: 'ExpoPushToken[exemplo-ficticio]', platform: android }
+      responses:
+        '200':
+          description: Dispositivo vinculado à sessão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDeviceEnvelope' }
+              example:
+                data: { id: '00000000-0000-4000-8000-000000000001' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Token vinculado a outra sessão ativa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              example:
+                error: { code: CONFLICT, message: A operação conflita com o estado atual. }
+  /devices/{id}:
+    delete:
+      operationId: removePushDevice
+      x-implementation: implemented
+      tags: [Notificações]
+      summary: Desvincular um dispositivo da sessão autenticada
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ResourceId' }
+      responses:
+        '204':
+          description: Vínculo removido ou ausente na sessão autenticada
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /categories:
     get:
       operationId: listCategories
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Catálogo]
       summary: Listar categorias do catálogo
       parameters:
@@ -290,7 +335,7 @@ paths:
   /products:
     get:
       operationId: listProducts
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Catálogo]
       summary: Buscar variantes publicadas por termo, categoria ou menor preço elegível
       parameters:
@@ -328,7 +373,7 @@ paths:
   /products/{id}:
     get:
       operationId: getProduct
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Catálogo]
       summary: Consultar uma variante e seu menor preço elegível
       parameters:
@@ -347,7 +392,7 @@ paths:
   /products/{id}/offers:
     get:
       operationId: listProductOffers
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Catálogo]
       summary: Listar últimas observações das ofertas equivalentes
       parameters:
@@ -367,7 +412,7 @@ paths:
   /products/{id}/price-history:
     get:
       operationId: listPriceHistory
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Catálogo]
       summary: Consultar capturas reais por período com opção de filtrar a oferta
       parameters:
@@ -396,7 +441,7 @@ paths:
   /admin/offers/{id}/price-snapshots:
     post:
       operationId: createPriceSnapshot
-      x-implementation: planned
+      x-implementation: implemented
       tags: [Administração]
       summary: Registrar uma observação comprovada para suporte ou reprocessamento
       description: A origem é vinculada ao mapeamento da oferta. A requisição não dispara uma chamada ao provedor.
@@ -830,6 +875,30 @@ components:
         - { $ref: '#/components/schemas/Notification' }
         - properties:
             readAt: { $ref: '#/components/schemas/UtcDateTime' }
+    PushDeviceRegistration:
+      type: object
+      required: [expoPushToken, platform]
+      additionalProperties: false
+      properties:
+        expoPushToken:
+          type: string
+          writeOnly: true
+          maxLength: 255
+          pattern: '^(Exponent|Expo)PushToken\[[A-Za-z0-9_-]{1,236}\]$'
+        platform:
+          type: string
+          enum: [android, ios]
+    PushDeviceEnvelope:
+      type: object
+      required: [data]
+      additionalProperties: false
+      properties:
+        data:
+          type: object
+          required: [id]
+          additionalProperties: false
+          properties:
+            id: { $ref: '#/components/schemas/Uuid' }
     Category:
       type: object
       required: [id, name]

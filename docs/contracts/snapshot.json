@@ -1,7 +1,7 @@
 {
   "sourceRepository": "GenissonEmilio/pricewatch-backend",
-  "sourceCommit": "5facbc542a6b013330e1d2c8bd229af100e3b6b2",
+  "sourceCommit": "5571f4b8c1f8a4a030964797f2d5e4c4dba42540",
   "sourcePath": "docs/openapi.yaml",
-  "sha256": "5158849db13a6bbd8f99e68cc457282799911addbce8b1f47d113536075ca2d2",
+  "sha256": "944d3986a7f9ad7bbdf5c8dce97b59599774b534babb15156fc8ec5f90aaaf4e",
   "purpose": "Contract for independent frontend development; implementation status is declared per operation, not inferred from this snapshot."
 }
