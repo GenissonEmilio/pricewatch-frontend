@@ -37,11 +37,14 @@ export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenari
   let clock = Date.parse(MOCK_NOW);
   let failure: Failure | undefined;
   let users = [{ user: state.user, password: mockCredentials.password }];
-  const access = new Map<string, { user: User; expiresAt: number }>();
+  const access = new Map<string, { user: User; expiresAt: number; family: Family }>();
   const refresh = new Map<string, Family>();
+  const devices = new Map<string, { id: string; family: Family }>();
   let alerts = state.alerts.map((value) => ({ owner: state.user.id, value }));
   let notifications = state.notifications.map((value) => ({ owner: state.user.id, value }));
   const timestamp = () => new Date(clock).toISOString();
+  const available = (family: Family) => !family.revoked
+    && Date.parse(family.current.refreshExpiresAt) > clock;
 
   function issueSession(user: User, family?: Family): Session {
     sequence += 1;
@@ -50,8 +53,8 @@ export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenari
       tokenType: 'Bearer', expiresIn: 900,
       refreshExpiresAt: family?.current.refreshExpiresAt ?? new Date(clock + 30 * 86400000).toISOString(),
     };
-    access.set(session.accessToken, { user, expiresAt: clock + 900000 });
     const active = family ?? { current: session, revoked: false };
+    access.set(session.accessToken, { user, expiresAt: clock + 900000, family: active });
     active.current = session;
     refresh.set(session.refreshToken, active);
     return session;
@@ -174,6 +177,27 @@ export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenari
         return json(200, { data: issueSession(family.current.user, family) });
       }
       case 'getCurrentUser': return json(200, { data: user });
+      case 'registerPushDevice':
+      case 'removePushDevice': {
+        if (!account || !available(account.family)) return error(401, 'UNAUTHORIZED', 'Autenticação necessária.');
+        if (operationId === 'removePushDevice') {
+          for (const [key, device] of devices) {
+            if (device.id === id && device.family === account.family) devices.delete(key);
+          }
+          return json(204);
+        }
+        const input = body as ApiOperations['registerPushDevice']['input']['body'];
+        const key = input.expoPushToken.replace(/^ExpoPushToken/, 'ExponentPushToken');
+        const current = devices.get(key);
+        if (current && available(current.family) && current.family !== account.family) {
+          return error(409, 'CONFLICT', 'A operação conflita com o estado atual.');
+        }
+        const device = current?.family === account.family ? current : {
+          id: mockId('f', ++sequence), family: account.family,
+        };
+        devices.set(key, device);
+        return json(200, { data: { id: device.id } });
+      }
       case 'listCategories': return json(200, paginate([...state.categories].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), query));
       case 'listProducts': {
         const { q, categoryId, minPriceCents: min, maxPriceCents: max } = query as NonNullable<ApiOperations['listProducts']['input']['query']>;
@@ -263,6 +287,7 @@ export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenari
       users = [{ user: state.user, password: mockCredentials.password }];
       access.clear();
       refresh.clear();
+      devices.clear();
       alerts = state.alerts.map((value) => ({ owner: state.user.id, value }));
       notifications = state.notifications.map((value) => ({ owner: state.user.id, value }));
     },

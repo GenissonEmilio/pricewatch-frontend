@@ -1,6 +1,6 @@
 // Gerado por npm run contract:generate. Não editar manualmente.
-// GenissonEmilio/pricewatch-backend@5facbc542a6b013330e1d2c8bd229af100e3b6b2 / docs/openapi.yaml
-// OpenAPI 3.1.0; API 1.0.0; SHA-256 5158849db13a6bbd8f99e68cc457282799911addbce8b1f47d113536075ca2d2
+// GenissonEmilio/pricewatch-backend@5571f4b8c1f8a4a030964797f2d5e4c4dba42540 / docs/openapi.yaml
+// OpenAPI 3.1.0; API 1.0.0; SHA-256 944d3986a7f9ad7bbdf5c8dce97b59599774b534babb15156fc8ec5f90aaaf4e
 
 export const operations = {
   "getHealth": {
@@ -479,6 +479,72 @@ export const operations = {
         "error": {
           "code": "NOT_FOUND",
           "message": "Recurso não encontrado."
+        }
+      }
+    }
+  },
+  "registerPushDevice": {
+    "path": "/devices",
+    "method": "POST",
+    "authenticated": true,
+    "success": [
+      200
+    ],
+    "parameters": [],
+    "body": {
+      "$ref": "#/components/schemas/PushDeviceRegistration"
+    },
+    "errors": {
+      "400": {
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Revise os dados enviados."
+        }
+      },
+      "401": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "Autenticação necessária."
+        }
+      },
+      "409": {
+        "error": {
+          "code": "CONFLICT",
+          "message": "A operação conflita com o estado atual."
+        }
+      }
+    }
+  },
+  "removePushDevice": {
+    "path": "/devices/{id}",
+    "method": "DELETE",
+    "authenticated": true,
+    "success": [
+      204
+    ],
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        },
+        "example": "a0000000-0000-4000-8000-000000000001"
+      }
+    ],
+    "body": null,
+    "errors": {
+      "400": {
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Revise os dados enviados."
+        }
+      },
+      "401": {
+        "error": {
+          "code": "UNAUTHORIZED",
+          "message": "Autenticação necessária."
         }
       }
     }

@@ -6,6 +6,8 @@ import 'react-native-reanimated';
 
 import { apiClient } from '@/api/app-client';
 import { useColorScheme } from '@/components/useColorScheme';
+import { isPushTestEnabled } from '@/features/push/native-push';
+import { PushNotificationNavigation } from '@/features/push/PushNotificationNavigation';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -63,7 +65,12 @@ function RootLayoutNav() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Protected guard={isPushTestEnabled}>
+          <Stack.Screen name="teste-push" options={{ title: 'Teste de notificações' }} />
+        </Stack.Protected>
+        <Stack.Screen name="produtos/[productId]" options={{ title: 'Produto' }} />
       </Stack>
+      {isPushTestEnabled && !isMockApi && priceWatchApi && <PushNotificationNavigation />}
     </ThemeProvider>
   );
 }

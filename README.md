@@ -42,6 +42,9 @@ Os dados são fictícios e usam o relógio fixo `2026-12-05T12:15:00Z`.
 Cada cenário reinicia os dados em memória. Veja o [guia da FE-005](docs/FE-005.md)
 para consumir o adapter tipado e controlar fixtures nos testes.
 
+Para instalar o development build e validar push com a API real em um
+celular, siga o [roteiro da FE-024](docs/FE-024.md).
+
 ## Validar o cliente HTTP
 
 Dentro de `mobile`, rode:
