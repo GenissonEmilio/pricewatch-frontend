@@ -27,10 +27,35 @@ export function createFixtures(scenario: MockScenario = 'default') {
   const offers = clone(examples.OfferList.value.data) as Offer[];
   const fresh = offers[0];
   offers.push(
-    { ...clone(fresh), id: mockId('b', 3), productId: products[1].id, latest: { ...clone(fresh.latest), priceCents: 249900 } },
-    { ...clone(fresh), id: mockId('b', 4), productId: products[2].id, eligible: false, latest: { ...clone(fresh.latest), priceCents: null, currency: null, availability: 'out_of_stock' } },
-    { ...clone(offers[1]), id: mockId('b', 5), productId: products[3].id },
-    { ...clone(fresh), id: mockId('b', 6), eligible: false, latest: { ...clone(fresh.latest), priceCents: 10000, currency: 'USD', availability: 'unknown' } },
+    {
+      ...clone(fresh), id: mockId('b', 3), productId: products[1].id,
+      latest: {
+        ...clone(fresh.latest),
+        priceCents: 249900,
+        sourceUrl: 'https://example.com/ofertas/telefone-256-azul',
+      },
+    },
+    {
+      ...clone(fresh), id: mockId('b', 4), productId: products[2].id, eligible: false,
+      latest: {
+        ...clone(fresh.latest), priceCents: null, currency: null, availability: 'out_of_stock',
+        sourceUrl: 'https://example.com/ofertas/telefone-128-vermelho',
+      },
+    },
+    {
+      ...clone(offers[1]), id: mockId('b', 5), productId: products[3].id,
+      latest: {
+        ...clone(offers[1].latest),
+        sourceUrl: 'https://example.com/ofertas/telefone-128-azul-usado',
+      },
+    },
+    {
+      ...clone(fresh), id: mockId('b', 6), eligible: false,
+      latest: {
+        ...clone(fresh.latest), priceCents: 10000, currency: 'USD', availability: 'unknown',
+        sourceUrl: 'https://example.com/ofertas/telefone-128-azul-usd',
+      },
+    },
   );
 
   if (scenario === 'unavailable' || scenario === 'expired') {

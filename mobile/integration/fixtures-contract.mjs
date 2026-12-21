@@ -329,3 +329,31 @@ after(() => {
   const expected = Object.values(contract.paths).flatMap((path) => Object.values(path).map((item) => item.operationId).filter(Boolean));
   assert.deepEqual([...covered].sort(), expected.sort(), 'Toda operação deve passar pelo check HTTP (admin: 403).');
 });
+
+test('o mesmo anúncio não é associado a variantes diferentes', () => {
+  const productsByListing = new Map();
+
+  for (const offer of createFixtures().offers) {
+    const key = `${offer.source.code}:${offer.latest.sourceUrl}`;
+    if (productsByListing.has(key)) {
+      assert.equal(offer.productId, productsByListing.get(key));
+    }
+    productsByListing.set(key, offer.productId);
+  }
+});
+
+test('a falha simulada fica com a chamada iniciada após failNext', async () => {
+  const mock = createMockApi({ latencyMs: 10 });
+  const baseUrl = 'https://mock.example.invalid/api/v1';
+
+  const catalog = mock.transport(`${baseUrl}/products`, { method: 'GET' });
+  mock.failNext();
+  const health = mock.transport(`${baseUrl}/health`, { method: 'GET' });
+
+  const [catalogResponse] = await Promise.all([
+    catalog,
+    assert.rejects(health, /Falha de rede simulada/),
+  ]);
+
+  assert.equal(catalogResponse.status, 200);
+});
