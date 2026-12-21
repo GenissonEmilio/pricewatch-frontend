@@ -1,10 +1,13 @@
+import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Button, ScrollView, StyleSheet } from 'react-native';
 
-import { apiClient, isMockApi, simulateNextApiFailure } from '@/api/app-client';
-import { Text, View } from '@/components/Themed';
-import { apiConfig } from '@/config/api';
+import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
+import type { ProductList } from '@/api/contract.generated';
 import { ContractDemo } from '@/components/ContractDemo';
+import { Text, View } from '@/components/Themed';
+import { AppButton, ScreenState } from '@/components/ui';
+import { apiConfig } from '@/config/api';
 
 export default function CatalogoScreen() {
   const [message, setMessage] = useState('Consulte a API de teste.');
@@ -49,6 +52,8 @@ export default function CatalogoScreen() {
         <Text accessibilityRole="alert">A URL da API é inválida.</Text>
       )}
 
+      <AlertProducts />
+
       {isMockApi && (
         <View style={styles.demo}>
           <Text accessibilityRole="header">API simulada</Text>
@@ -59,6 +64,76 @@ export default function CatalogoScreen() {
       )}
       {isMockApi && <ContractDemo />}
     </ScrollView>
+  );
+}
+
+function AlertProducts() {
+  const [products, setProducts] = useState<ProductList>();
+  const [loading, setLoading] = useState(false);
+  const [failedPage, setFailedPage] = useState<number>();
+  const request = useRef<AbortController | undefined>(undefined);
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function load(page: number) {
+    if (!priceWatchApi || request.current) return;
+
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setFailedPage(undefined);
+
+    try {
+      const result = await priceWatchApi.call('listProducts', {
+        query: { page, pageSize: 20 },
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) setProducts(result);
+    } catch {
+      if (!controller.signal.aborted) setFailedPage(page);
+    } finally {
+      if (request.current === controller) request.current = undefined;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
+
+  if (!priceWatchApi) return null;
+
+  return (
+    <View style={styles.products}>
+      {loading ? (
+        <ScreenState kind="loading" title="Carregando produtos…" />
+      ) : failedPage !== undefined ? (
+        <ScreenState
+          kind="error"
+          title="Falha ao carregar produtos"
+          onRetry={() => void load(failedPage)}
+        />
+      ) : !products ? (
+        <AppButton label="Escolher produto para alerta" onPress={() => void load(1)} />
+      ) : products.data.length === 0 ? (
+        <ScreenState kind="empty" title="Nenhum produto disponível" />
+      ) : (
+        <>
+          <Text accessibilityRole="header">Escolha o produto do alerta</Text>
+          {products.data.map((product) => (
+            <Link
+              key={product.id}
+              href={{ pathname: '/alertas/novo/[productId]', params: { productId: product.id } }}
+              asChild
+            >
+              <AppButton label={product.name} variant="secondary" />
+            </Link>
+          ))}
+          {products.meta.page > 1 && (
+            <AppButton label="Página anterior" onPress={() => void load(products.meta.page - 1)} />
+          )}
+          {products.meta.page * products.meta.pageSize < products.meta.total && (
+            <AppButton label="Próxima página" onPress={() => void load(products.meta.page + 1)} />
+          )}
+        </>
+      )}
+    </View>
   );
 }
 
@@ -77,6 +152,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: 'center',
   },
+  products: { alignSelf: 'stretch', gap: 8, marginTop: 24 },
   demo: {
     alignSelf: 'stretch',
     paddingTop: 24,

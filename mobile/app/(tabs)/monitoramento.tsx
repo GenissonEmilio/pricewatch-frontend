@@ -210,6 +210,12 @@ function AlertSection({ title, group, products, statusLabel, now }: {
                   </Text>
                 </>
               )}
+              <Link
+                href={{ pathname: '/alertas/editar/[alertId]', params: { alertId: alert.id } }}
+                asChild
+              >
+                <AppButton label="Editar alerta" variant="secondary" />
+              </Link>
             </AppCard>
           );
         })
