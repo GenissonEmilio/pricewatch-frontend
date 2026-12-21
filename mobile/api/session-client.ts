@@ -6,25 +6,43 @@ import {
 } from './client.ts';
 import type { Session } from './contract.generated';
 
-type SessionTokens = Readonly<Pick<Session, 'accessToken' | 'refreshToken'>>;
-type ClientOptions = Omit<Parameters<typeof createHttpClient>[0], 'getAccessToken'>;
+export type SessionTokens = Readonly<Pick<Session, 'accessToken' | 'refreshToken'>>;
+export type SessionStorage = {
+  load: () => Promise<SessionTokens | undefined>;
+  save: (tokens?: SessionTokens) => Promise<void>;
+};
+
+export class SessionCleanupError extends Error {
+  constructor() {
+    super('Não foi possível apagar a sessão salva.');
+    this.name = 'SessionCleanupError';
+  }
+}
+
+type ClientOptions = Omit<Parameters<typeof createHttpClient>[0], 'getAccessToken'> & {
+  sessionStorage?: SessionStorage;
+};
 type RequestArgs = Parameters<ReturnType<typeof createHttpClient>['request']>;
+
+export function parseSessionTokens(value: unknown): SessionTokens | undefined {
+  if (
+    value &&
+    typeof value === 'object' &&
+    'accessToken' in value &&
+    typeof value.accessToken === 'string' &&
+    value.accessToken.length > 0 &&
+    'refreshToken' in value &&
+    typeof value.refreshToken === 'string' &&
+    /^[A-Za-z0-9_-]{32,512}$/.test(value.refreshToken)
+  ) {
+    return { accessToken: value.accessToken, refreshToken: value.refreshToken };
+  }
+}
 
 function readTokens(payload: unknown): SessionTokens {
   if (payload && typeof payload === 'object' && 'data' in payload) {
-    const data = payload.data;
-    if (
-      data &&
-      typeof data === 'object' &&
-      'accessToken' in data &&
-      typeof data.accessToken === 'string' &&
-      data.accessToken.length > 0 &&
-      'refreshToken' in data &&
-      typeof data.refreshToken === 'string' &&
-      /^[A-Za-z0-9_-]{32,512}$/.test(data.refreshToken)
-    ) {
-      return { accessToken: data.accessToken, refreshToken: data.refreshToken };
-    }
+    const tokens = parseSessionTokens(payload.data);
+    if (tokens) return tokens;
   }
 
   throw new Error('Resposta de renovação incompatível com o contrato.');
@@ -50,9 +68,11 @@ async function waitForRefresh(
   }
 }
 
-export function createSessionClient(options: ClientOptions) {
+export function createSessionClient({ sessionStorage, ...options }: ClientOptions) {
   let session: SessionTokens | undefined;
   let version = 0;
+  let pendingWrite = Promise.resolve();
+  let logoutInFlight: Promise<void> | undefined;
   let refreshing: { version: number; promise: Promise<SessionTokens> } | undefined;
 
   const http = createHttpClient({
@@ -60,9 +80,41 @@ export function createSessionClient(options: ClientOptions) {
     getAccessToken: () => session?.accessToken,
   });
 
-  function setSession(tokens?: SessionTokens) {
-    version += 1;
-    session = tokens;
+  function persist(tokens?: SessionTokens): Promise<void> {
+    if (!sessionStorage) return Promise.resolve();
+
+    // Uma gravação antiga precisa terminar antes que a próxima altere o disco.
+    const write = pendingWrite.then(() => sessionStorage.save(tokens));
+    pendingWrite = write.catch(() => {});
+    return write;
+  }
+
+  async function setSession(tokens?: SessionTokens): Promise<void> {
+    const startedAt = ++version;
+    if (!sessionStorage) {
+      session = tokens;
+      return;
+    }
+
+    session = undefined;
+    try {
+      await persist(tokens);
+    } catch (error) {
+      if (tokens && version === startedAt) await persist();
+      throw error;
+    }
+
+    if (version === startedAt) session = tokens;
+  }
+
+  async function restoreSession(): Promise<void> {
+    if (!sessionStorage || version !== 0) return;
+
+    const tokens = await sessionStorage.load();
+    if (tokens && version === 0) {
+      version += 1;
+      session = tokens;
+    }
   }
 
   function renew(tokens: SessionTokens, startedAt: number): Promise<SessionTokens> {
@@ -73,13 +125,15 @@ export function createSessionClient(options: ClientOptions) {
       body: { refreshToken: tokens.refreshToken },
     })
       .then(readTokens)
-      .then((next) => {
+      .then(async (next) => {
+        if (version !== startedAt) throw new SessionRequiredError();
+        await persist(next);
         if (version !== startedAt) throw new SessionRequiredError();
         session = next;
         return next;
       })
-      .catch((error: unknown) => {
-        if (version === startedAt) setSession();
+      .catch(async (error: unknown) => {
+        if (version === startedAt) await setSession();
         throw error;
       })
       .finally(() => {
@@ -93,6 +147,7 @@ export function createSessionClient(options: ClientOptions) {
   async function request(...args: RequestArgs): Promise<unknown> {
     const [path, settings] = args;
     if (!settings?.authenticated) return http.request(path, settings);
+    if (logoutInFlight) throw new SessionRequiredError();
 
     const startedAt = version;
     const original = session;
@@ -127,25 +182,45 @@ export function createSessionClient(options: ClientOptions) {
           version === startedAt &&
           session === tokens
         ) {
-          setSession();
+          await setSession();
         }
         throw retryError;
       }
     }
   }
 
-  async function logout(signal?: AbortSignal): Promise<void> {
+  function logout(signal?: AbortSignal): Promise<void> {
+    if (logoutInFlight) return logoutInFlight;
+
     const current = session;
-    setSession();
+    const startedAt = ++version;
+    // Invalida requisições antigas antes de aguardar a revogação no servidor.
+    logoutInFlight = Promise.resolve()
+      .then(async () => {
+        try {
+          if (current) {
+            await http.request('/auth/logout', {
+              method: 'POST',
+              body: { refreshToken: current.refreshToken },
+              expectedStatus: 204,
+              signal,
+            });
+          }
+        } finally {
+          if (version === startedAt) {
+            try {
+              await setSession();
+            } catch {
+              throw new SessionCleanupError();
+            }
+          }
+        }
+      })
+      .finally(() => {
+        logoutInFlight = undefined;
+      });
 
-    if (!current) return;
-
-    await http.request('/auth/logout', {
-      method: 'POST',
-      body: { refreshToken: current.refreshToken },
-      expectedStatus: 204,
-      signal,
-    });
+    return logoutInFlight;
   }
 
   return {
@@ -154,6 +229,7 @@ export function createSessionClient(options: ClientOptions) {
     getHealth: http.getHealth,
     getJson: http.getJson,
     setSession,
+    restoreSession,
     getSession: () => session,
   };
 }

@@ -36,9 +36,7 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-secure-store",
-      ["expo-dev-client", { "launchMode": "most-recent", "showMenuAtLaunch": false }],
-      ["expo-notifications", { "defaultChannel": "price-alerts" }]
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

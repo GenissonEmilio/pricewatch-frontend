@@ -1,7 +1,7 @@
 /** @jest-environment node */
 /// <reference types="jest" />
 
-import { createSessionClient } from '../api/session-client';
+import { createSessionClient, SessionCleanupError } from '../api/session-client';
 
 const baseUrl = 'https://api.example.com/api/v1';
 const tokens = {
@@ -15,14 +15,22 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-test('limpa a sessão e envia o refresh token no logout', async () => {
-  const transport = jest.fn(async () => new Response(null, { status: 204 }));
-  const client = createSessionClient({ baseUrl, transport });
-  client.setSession(tokens);
+test('aguarda HTTP 204 antes de limpar memória e armazenamento', async () => {
+  const response = deferred<Response>();
+  const transport = jest.fn(() => response.promise);
+  const save = jest.fn(async () => {});
+  const client = createSessionClient({
+    baseUrl,
+    transport,
+    sessionStorage: { load: async () => undefined, save },
+  });
+  await client.setSession(tokens);
 
-  await expect(client.logout()).resolves.toBeUndefined();
-  expect(client.getSession()).toBeUndefined();
+  const leaving = client.logout();
+  expect(client.logout()).toBe(leaving);
+  await Promise.resolve();
 
+  expect(transport).toHaveBeenCalledTimes(1);
   expect(transport).toHaveBeenCalledWith(
     'https://api.example.com/api/v1/auth/logout',
     expect.objectContaining({
@@ -31,22 +39,53 @@ test('limpa a sessão e envia o refresh token no logout', async () => {
       body: JSON.stringify({ refreshToken: tokens.refreshToken }),
     }),
   );
+  expect(client.getSession()).toEqual(tokens);
+  expect(save.mock.calls).toEqual([[tokens]]);
+  await expect(client.request('/users/me', { authenticated: true }))
+    .rejects.toMatchObject({ name: 'SessionRequiredError' });
+
+  response.resolve(new Response(null, { status: 204 }));
+  await leaving;
+  expect(client.getSession()).toBeUndefined();
+  expect(save.mock.calls).toEqual([[tokens], [undefined]]);
 
   await client.logout();
   expect(transport).toHaveBeenCalledTimes(1);
 });
 
-test('mantém a sessão encerrada mesmo quando a rede falha', async () => {
+test('limpa a sessão local e propaga o erro quando a rede falha', async () => {
+  const save = jest.fn(async () => {});
   const client = createSessionClient({
     baseUrl,
+    sessionStorage: { load: async () => undefined, save },
     transport: async () => {
+      expect(save.mock.calls).toEqual([[tokens]]);
       throw new TypeError('Sem conexão.');
     },
   });
-  client.setSession(tokens);
+  await client.setSession(tokens);
 
   await expect(client.logout()).rejects.toThrow('Sem conexão.');
   expect(client.getSession()).toBeUndefined();
+  expect(save).toHaveBeenLastCalledWith(undefined);
+});
+
+test('permite repetir a limpeza local sem reenviar o logout', async () => {
+  const save = jest.fn(async () => {});
+  const transport = jest.fn(async () => new Response(null, { status: 204 }));
+  const client = createSessionClient({
+    baseUrl,
+    transport,
+    sessionStorage: { load: async () => undefined, save },
+  });
+  await client.setSession(tokens);
+
+  save.mockRejectedValueOnce(new Error('Falha no armazenamento.'));
+  await expect(client.logout()).rejects.toBeInstanceOf(SessionCleanupError);
+  expect(client.getSession()).toBeUndefined();
+  await expect(client.logout()).resolves.toBeUndefined();
+  expect(save).toHaveBeenLastCalledWith(undefined);
+  expect(transport).toHaveBeenCalledTimes(1);
 });
 
 test('uma renovação atrasada não restaura a sessão depois do logout', async () => {
