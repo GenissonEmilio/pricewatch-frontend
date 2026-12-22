@@ -49,6 +49,10 @@ export function AlertEditor({ mode, id }: { mode: Mode; id: unknown }) {
       <Stack.Screen options={{ title }} />
       <ScrollView contentContainerStyle={styles.content}>
         {isMockApi && <Text>Modo simulado</Text>}
+        {mode === 'create' && <AppButton label="Voltar à tela anterior" variant="secondary" onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)/catalogo');
+        }} />}
         {typeof id === 'string' && uuid.test(id) ? (
           <EditorForm key={`${mode}:${id}`} mode={mode} id={id} api={priceWatchApi} />
         ) : (
