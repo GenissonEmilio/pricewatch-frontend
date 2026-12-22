@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { createApiAdapter } from '../../api/adapter';
 import type { Product } from '../../api/contract.generated';
 
-export function useCatalog(api: ReturnType<typeof createApiAdapter> | undefined, q: string, categoryId?: string, pageSize = 20) {
+export function useCatalog(api: ReturnType<typeof createApiAdapter> | undefined, q: string, categoryId?: string, pageSize = 20, minPriceCents?: number, maxPriceCents?: number, enabled = true) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -12,14 +12,14 @@ export function useCatalog(api: ReturnType<typeof createApiAdapter> | undefined,
   const exhausted = useRef(false);
 
   const load = useCallback(async () => {
-    if (!api || request.current || exhausted.current) return;
+    if (!api || !enabled || request.current || exhausted.current) return;
     const controller = new AbortController();
     request.current = controller;
     setLoading(true);
     setError(false);
     try {
       const result = await api.call('listProducts', {
-        query: { q: q.trim() || undefined, categoryId, page: nextPage.current, pageSize },
+        query: { q: q.trim() || undefined, categoryId, minPriceCents, maxPriceCents, page: nextPage.current, pageSize },
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
@@ -33,7 +33,7 @@ export function useCatalog(api: ReturnType<typeof createApiAdapter> | undefined,
       if (request.current === controller) request.current = undefined;
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [api, q, categoryId, pageSize]);
+  }, [api, q, categoryId, pageSize, minPriceCents, maxPriceCents, enabled]);
 
   useEffect(() => {
     request.current?.abort();

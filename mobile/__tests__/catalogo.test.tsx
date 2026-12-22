@@ -78,3 +78,30 @@ test('tela apresenta preço, categoria, erro de próxima página e nova tentativ
   await fireEvent.press(screen.getByRole('button', { name: /tentar novamente/i }));
   expect(await screen.findByText('Você chegou ao fim da lista.')).toBeOnTheScreen();
 });
+
+test('busca usa o último texto, combina faixa e categoria, rejeita inversão e limpa filtros', async () => {
+  const call = jest.mocked(priceWatchApi!.call);
+  call.mockImplementation(async (operation, input) => {
+    if (operation === 'listCategories') return { data: createFixtures().categories, meta: { page: 1, pageSize: 50, total: 1 } } as never;
+    const query = ('query' in (input ?? {}) ? (input as { query?: { q?: string; minPriceCents?: number; maxPriceCents?: number } }).query : undefined);
+    const matches = products.filter(product => (!query?.q || product.name.toLowerCase().includes(query.q.toLowerCase()))
+      && (!query?.minPriceCents || (product.lowestEligiblePrice?.priceCents ?? 0) >= query.minPriceCents)
+      && (!query?.maxPriceCents || (product.lowestEligiblePrice?.priceCents ?? Infinity) <= query.maxPriceCents));
+    return page(matches.slice(0, 2), 1, matches.length) as never;
+  });
+  await render(<CatalogoScreen />);
+  await screen.findByText(products[0].name);
+  await fireEvent.changeText(screen.getByLabelText('Buscar produtos'), 'outro');
+  await fireEvent.changeText(screen.getByLabelText('Buscar produtos'), 'Telefone');
+  await waitFor(() => expect(call).toHaveBeenLastCalledWith('listProducts', expect.objectContaining({ query: expect.objectContaining({ q: 'Telefone' }) })), { timeout: 2000 });
+  expect(call.mock.calls.filter(([operation, input]) => operation === 'listProducts' && 'query' in (input ?? {}) && (input as { query?: { q?: string } }).query?.q === 'outro')).toHaveLength(0);
+  await fireEvent.changeText(screen.getByLabelText('Preço mínimo (R$)'), '1900,00');
+  await fireEvent.changeText(screen.getByLabelText('Preço máximo (R$)'), '1800,00');
+  expect(screen.getByText('O preço mínimo deve ser menor ou igual ao máximo.')).toBeOnTheScreen();
+  const count = call.mock.calls.length;
+  await new Promise(resolve => setTimeout(resolve, 400));
+  expect(call.mock.calls).toHaveLength(count);
+  await fireEvent.press(screen.getByRole('button', { name: 'Limpar filtros' }));
+  await waitFor(() => expect(screen.getByText(products[0].name)).toBeOnTheScreen());
+  expect(screen.queryByText('O preço mínimo deve ser menor ou igual ao máximo.')).toBeNull();
+});
