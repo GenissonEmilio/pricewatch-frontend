@@ -1,0 +1,80 @@
+/// <reference types="jest" />
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import ProductScreen from '@/app/produtos/[productId]';
+import { priceWatchApi } from '@/api/app-client';
+import { createApiAdapter } from '@/api/adapter';
+import { createSessionClient } from '@/api/session-client';
+import { formatMoney, loadEquivalentOffers, validOfferUrl } from '@/features/produto/ofertas';
+import { createFixtures } from '@/mocks/fixtures';
+import { createMockApi } from '@/mocks/transport';
+import * as Linking from 'expo-linking';
+
+const mockProductId = createFixtures().products[0].id;
+jest.mock('expo-router', () => ({ Link: ({ children }: { children: React.ReactNode }) => require('react').createElement(require('react-native').Text, null, children), useLocalSearchParams: () => ({ productId: mockProductId }) }));
+jest.mock('@/api/app-client', () => ({ priceWatchApi: { call: jest.fn() } }));
+jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
+
+beforeEach(() => jest.clearAllMocks());
+
+test('adapter consulta ofertas do mesmo produto, incluindo a vencida, sem misturar variantes', async () => {
+  const mock = createMockApi();
+  const api = createApiAdapter(createSessionClient({ baseUrl: 'https://mock.example.invalid/api/v1', transport: mock.transport }));
+  const offers = await loadEquivalentOffers(api, mockProductId, new AbortController().signal);
+  expect(offers.length).toBeGreaterThan(1);
+  expect(offers.every(offer => offer.productId === mockProductId)).toBe(true);
+  expect(offers.some(offer => offer.freshness === 'expired')).toBe(true);
+  expect(offers.some(offer => offer.id === offer.productId)).toBe(false);
+});
+
+test('só aceita endereço HTTPS sem credenciais', () => {
+  expect(validOfferUrl('https://loja.example/oferta')).toBe('https://loja.example/oferta');
+  expect(validOfferUrl('http://loja.example/oferta')).toBeUndefined();
+  expect(validOfferUrl('https:loja.example/oferta')).toBeUndefined();
+  expect(validOfferUrl('https:///loja.example/oferta')).toBeUndefined();
+  expect(validOfferUrl('https://user:pass@loja.example/oferta')).toBeUndefined();
+  expect(validOfferUrl('javascript:alert(1)')).toBeUndefined();
+  expect(validOfferUrl(null)).toBeUndefined();
+});
+
+test('respeita o limite de 2048 caracteres da URL de origem', () => {
+  const prefix = 'https://loja.example/';
+  const atLimit = prefix + 'a'.repeat(2048 - prefix.length);
+
+  expect(validOfferUrl(atLimit)).toBe(atLimit);
+  expect(validOfferUrl(atLimit + 'a')).toBeUndefined();
+});
+
+test.each([
+  ['BRL', 150, 1.5],
+  ['JPY', 150, 150],
+  ['KWD', 150, 0.15],
+] as const)('formata %s usando a menor unidade da moeda', (currency, minorUnits, expected) => {
+  const formatted = new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(expected);
+  expect(formatMoney(minorUnits, currency)).toBe(formatted);
+});
+
+test('tela apresenta ofertas e abre somente o link validado', async () => {
+  const fixtures = createFixtures();
+  const offer = fixtures.offers.find(entry => entry.productId === mockProductId)!;
+  const invalid = { ...offer, id: 'b0000000-0000-4000-8000-000000000099', latest: { ...offer.latest, sourceUrl: 'https:invalid.example/oferta' } };
+  jest.mocked(priceWatchApi!.call).mockImplementation(async operation => {
+    if (operation === 'getProduct') return { data: fixtures.products[0] } as never;
+    return { data: [offer, invalid], meta: { page: 1, pageSize: 20, total: 2 } } as never;
+  });
+  jest.mocked(Linking.openURL).mockResolvedValue(undefined as never);
+  await render(<ProductScreen />);
+  expect(await screen.findByText('Ofertas equivalentes')).toBeOnTheScreen();
+  expect(screen.getAllByText('Origem: ' + offer.source.name)).toHaveLength(2);
+  expect(screen.getAllByText('Frete não informado')).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: /Abrir oferta/ })).toHaveLength(1);
+  await fireEvent.press(screen.getByRole('button', { name: /Abrir oferta/ }));
+  expect(Linking.openURL).toHaveBeenCalledWith(validOfferUrl(offer.latest.sourceUrl));
+});
+
+test('falha do modo real fica visível e permite tentar novamente', async () => {
+  jest.mocked(priceWatchApi!.call).mockRejectedValue(new Error('offline'));
+  await render(<ProductScreen />);
+  expect(await screen.findByText('Falha ao consultar o produto.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await waitFor(() => expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledTimes(4));
+});

@@ -1,15 +1,16 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Button, ScrollView, StyleSheet } from 'react-native';
+import * as Linking from 'expo-linking';
 
 import { priceWatchApi } from '@/api/app-client';
 import { HttpError } from '@/api/client';
-import type { Product } from '@/api/contract.generated';
+import type { Offer, Product } from '@/api/contract.generated';
+import { formatMoney, formatOfferPrice, loadEquivalentOffers, validOfferUrl } from '@/features/produto/ofertas';
 import { Text } from '@/components/Themed';
 import { isProductId } from '@/features/push/product-id';
 
-type ProductResult = { id: string; product: Product } | { id: string; message: string };
-const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+type ProductResult = { id: string; product: Product; offers: Offer[] } | { id: string; message: string };
 
 export default function ProductScreen() {
   const { productId } = useLocalSearchParams<{ productId: string }>();
@@ -21,10 +22,12 @@ export default function ProductScreen() {
   useEffect(() => {
     if (!validId || !priceWatchApi) return;
     const controller = new AbortController();
-    void priceWatchApi.call('getProduct', { path: { id: productId }, signal: controller.signal })
-      .then(({ data }) => {
-        if (!controller.signal.aborted) setResult({ id: productId, product: data });
-      })
+    void Promise.all([
+      priceWatchApi.call('getProduct', { path: { id: productId }, signal: controller.signal }),
+      loadEquivalentOffers(priceWatchApi, productId, controller.signal),
+    ]).then(([{ data }, offers]) => {
+      if (!controller.signal.aborted) setResult({ id: productId, product: data, offers });
+    })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         const message = error instanceof HttpError && error.status === 404
@@ -49,13 +52,13 @@ export default function ProductScreen() {
           }} />
         </>
       )}
-      {current && 'product' in current && <ProductDetails product={current.product} />}
+      {current && 'product' in current && <ProductDetails product={current.product} offers={current.offers} />}
       <Link href="/(tabs)/catalogo" style={styles.link}>Abrir catálogo</Link>
     </ScrollView>
   );
 }
 
-function ProductDetails({ product }: { product: Product }) {
+function ProductDetails({ product, offers }: { product: Product; offers: Offer[] }) {
   const price = product.lowestEligiblePrice;
   return (
     <>
@@ -66,12 +69,32 @@ function ProductDetails({ product }: { product: Product }) {
       ))}
       {price ? (
         <>
-          <Text>Menor preço elegível {currency.format(price.priceCents / 100)}</Text>
+          <Text>Menor preço elegível {formatMoney(price.priceCents, price.currency)}</Text>
           <Text>Observado em {new Date(price.observedAt).toLocaleString('pt-BR')}</Text>
         </>
       ) : <Text>Sem oferta elegível no momento.</Text>}
+      <Text accessibilityRole="header" style={styles.heading}>Ofertas equivalentes</Text>
+      {offers.length ? offers.map(offer => <OfferDetails key={offer.id} offer={offer} />) : <Text>Nenhuma oferta encontrada.</Text>}
     </>
   );
+}
+
+function OfferDetails({ offer }: { offer: Offer }) {
+  const observation = offer.latest;
+  const url = validOfferUrl(observation.sourceUrl);
+  const [linkError, setLinkError] = useState(false);
+  return <>
+    <Text accessibilityRole="header">{offer.seller.name}</Text>
+    <Text>{formatOfferPrice(offer)}</Text>
+    <Text>{observation.availability === 'in_stock' ? 'Disponível' : observation.availability === 'out_of_stock' ? 'Indisponível' : 'Disponibilidade desconhecida'}</Text>
+    <Text>{offer.freshness === 'expired' || !offer.eligible ? 'Oferta fora da comparação' : 'Oferta elegível'}{offer.freshness === 'expired' ? ' — preço vencido' : ''}</Text>
+    <Text>Origem: {offer.source.name}</Text>
+    <Text>Capturado em {new Date(observation.fetchedAt).toLocaleString('pt-BR')}</Text>
+    <Text>Preço observado em {new Date(observation.observedAt).toLocaleString('pt-BR')}</Text>
+    <Text>{observation.shipping.status === 'quoted' && observation.currency ? `Frete: ${formatMoney(observation.shipping.amountCents, observation.currency)} · Total: ${formatMoney(observation.shipping.totalCents, observation.currency)} · ${observation.shipping.deliveryScope}` : 'Frete não informado'}</Text>
+    {url && <Button title={`Abrir oferta de ${offer.seller.name}`} onPress={() => { setLinkError(false); void Linking.openURL(url).catch(() => setLinkError(true)); }} />}
+    {linkError && <Text accessibilityRole="alert">Não foi possível abrir a oferta.</Text>}
+  </>;
 }
 
 const styles = StyleSheet.create({
