@@ -7,6 +7,7 @@ export function useCatalog(api: ReturnType<typeof createApiAdapter> | undefined,
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [revision, setRevision] = useState(0);
   const nextPage = useRef(1);
   const request = useRef<AbortController | undefined>(undefined);
   const exhausted = useRef(false);
@@ -44,7 +45,7 @@ export function useCatalog(api: ReturnType<typeof createApiAdapter> | undefined,
     setHasMore(true);
     void load();
     return () => { request.current?.abort(); };
-  }, [load]);
+  }, [load, revision]);
 
-  return { products, loading, error, hasMore, load };
+  return { products, loading, error, hasMore, load, refresh: () => setRevision(value => value + 1) };
 }

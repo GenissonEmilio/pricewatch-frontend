@@ -36,6 +36,19 @@ test('adapter HTTP consulta cada período e mantém oferta, loja e datas do cont
   expect(requests.map(url => new URL(url).searchParams.get('days'))).toEqual(['30', '60', '90']);
 });
 
+test('adapter HTTP aceita histórico vazio sem criar pontos', async () => {
+  const mock = createMockApi();
+  const api = createApiAdapter(createSessionClient({
+    baseUrl: 'https://mock.example.invalid/api/v1',
+    transport: (url, options) => url.includes('/price-history')
+      ? Promise.resolve(new Response(JSON.stringify({ data: [], meta: { page: 1, pageSize: 20, total: 0 } }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      : mock.transport(url, options),
+  }));
+  const snapshots = await loadPriceHistory(api, mockProductId, 30, new AbortController().signal);
+  expect(snapshots).toEqual([]);
+  expect(chartPoints(snapshots)).toEqual([]);
+});
+
 test('agrupa lojas por oferta e não inventa pontos quando preço não existe', () => {
   const fixtures = createFixtures();
   const groups = groupHistory(fixtures.snapshots.filter(item => item.offerId === fixtures.offers[0].id || item.offerId === fixtures.offers[1].id));
@@ -55,7 +68,24 @@ test('tela troca período, mostra ponto único e estado vazio', async () => {
   expect(screen.getByText(`Oferta ${snapshot.offerId}`)).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button', { name: '60 dias' }));
   expect(await screen.findByText('Nenhuma captura encontrada nos últimos 60 dias.')).toBeOnTheScreen();
+  expect(screen.queryByText('Uma captura registrada; sem curva de tendência.')).toBeNull();
   expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledWith('listPriceHistory', expect.objectContaining({ query: expect.objectContaining({ days: 60 }) }));
+});
+
+test('atualização do histórico consulta novamente e falha mantém a tela sem capturas inventadas', async () => {
+  const snapshot = createFixtures().snapshots[0];
+  const call = jest.mocked(priceWatchApi!.call);
+  call.mockResolvedValueOnce({ data: [snapshot], meta: { page: 1, pageSize: 20, total: 1 } } as never)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ data: [], meta: { page: 1, pageSize: 20, total: 0 } } as never);
+  await render(<PriceHistoryScreen />);
+  expect(await screen.findByText('Uma captura registrada; sem curva de tendência.')).toBeOnTheScreen();
+  expect(screen.getByText(/Capturada em/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Atualizar histórico' }));
+  expect(await screen.findByText('Falha ao consultar o histórico.')).toBeOnTheScreen();
+  expect(screen.queryByText(`Oferta ${snapshot.offerId}`)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText('Nenhuma captura encontrada nos últimos 30 dias.')).toBeOnTheScreen();
 });
 
 test('falha HTTP fica visível e permite nova consulta', async () => {

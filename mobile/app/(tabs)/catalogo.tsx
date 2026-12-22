@@ -65,6 +65,8 @@ export default function CatalogoScreen() {
     ListHeaderComponent={<View style={styles.section}>
       <Text style={styles.title}>Catálogo</Text>
       {isMockApi && <Text>Dados simulados de desenvolvimento</Text>}
+      <Text>Preços de capturas periódicas; a atualização consulta os dados disponíveis, sem coleta instantânea.</Text>
+      <AppButton label="Atualizar catálogo" variant="secondary" onPress={catalog.refresh} />
       <AppField label="Buscar produtos" value={search} onChangeText={setSearch} maxLength={120} />
       <AppField label="Preço mínimo (R$)" value={minimum} onChangeText={setMinimum} keyboardType="decimal-pad" />
       <AppField label="Preço máximo (R$)" value={maximum} onChangeText={setMaximum} keyboardType="decimal-pad" />
@@ -80,6 +82,11 @@ export default function CatalogoScreen() {
       <Text>{categories.find(category => category.id === item.categoryId)?.name ?? 'Categoria indisponível'}</Text>
       <Text>{Object.values(item.variantAttributes).join(' · ')}</Text>
       <Text>{item.lowestEligiblePrice ? (item.lowestEligiblePrice.priceCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: item.lowestEligiblePrice.currency }) : 'Sem preço elegível'}</Text>
+      {item.lowestEligiblePrice && <>
+        <Text>Observado em {new Date(item.lowestEligiblePrice.observedAt).toLocaleString('pt-BR')}</Text>
+        <Text>Válido até {new Date(item.lowestEligiblePrice.validUntil).toLocaleString('pt-BR')}</Text>
+        <Text>Fonte e horário da captura no detalhe do produto.</Text>
+      </>}
       <Link href={{ pathname: '/produtos/[productId]', params: { productId: item.id } }} asChild>
         <AppButton label={`Ver ofertas de ${item.name}`} variant="secondary" />
       </Link>

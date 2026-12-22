@@ -53,6 +53,10 @@ export default function ProductScreen() {
         </>
       )}
       {current && 'product' in current && <ProductDetails product={current.product} offers={current.offers} />}
+      {current && 'product' in current && <Button title="Atualizar dados" onPress={() => {
+        setResult(undefined);
+        setAttempt(value => value + 1);
+      }} />}
       {validId && <Link href={{ pathname: '/produtos/[productId]/historico', params: { productId } }} style={styles.link}>Ver histórico de preços</Link>}
       <Link href="/(tabs)/catalogo" style={styles.link}>Abrir catálogo</Link>
     </ScrollView>
@@ -61,9 +65,11 @@ export default function ProductScreen() {
 
 function ProductDetails({ product, offers }: { product: Product; offers: Offer[] }) {
   const price = product.lowestEligiblePrice;
+  const bestOffer = price ? offers.find(offer => offer.id === price.offerId) : undefined;
   return (
     <>
       <Text accessibilityRole="header" style={styles.heading}>{product.name}</Text>
+      <Text>Preços baseados em capturas periódicas. Atualizar consulta os dados disponíveis; não solicita uma nova captura em tempo real.</Text>
       {product.brand && <Text>{product.brand}</Text>}
       {Object.entries(product.variantAttributes).map(([attribute, value]) => (
         <Text key={attribute}>{attribute}: {value}</Text>
@@ -72,6 +78,8 @@ function ProductDetails({ product, offers }: { product: Product; offers: Offer[]
         <>
           <Text>Menor preço elegível {formatMoney(price.priceCents, price.currency)}</Text>
           <Text>Observado em {new Date(price.observedAt).toLocaleString('pt-BR')}</Text>
+          <Text>Válido até {new Date(price.validUntil).toLocaleString('pt-BR')}</Text>
+          {bestOffer && <Text>Menor oferta: {bestOffer.seller.name} · Fonte: {bestOffer.source.name} · Capturada em {new Date(bestOffer.latest.fetchedAt).toLocaleString('pt-BR')}</Text>}
         </>
       ) : <Text>Sem oferta elegível no momento.</Text>}
       <Text accessibilityRole="header" style={styles.heading}>Ofertas equivalentes</Text>
@@ -92,6 +100,7 @@ function OfferDetails({ offer }: { offer: Offer }) {
     <Text>Origem: {offer.source.name}</Text>
     <Text>Capturado em {new Date(observation.fetchedAt).toLocaleString('pt-BR')}</Text>
     <Text>Preço observado em {new Date(observation.observedAt).toLocaleString('pt-BR')}</Text>
+    <Text>Válida até {new Date(offer.validUntil).toLocaleString('pt-BR')}</Text>
     <Text>{observation.shipping.status === 'quoted' && observation.currency ? `Frete: ${formatMoney(observation.shipping.amountCents, observation.currency)} · Total: ${formatMoney(observation.shipping.totalCents, observation.currency)} · ${observation.shipping.deliveryScope}` : 'Frete não informado'}</Text>
     {url && <Button title={`Abrir oferta de ${offer.seller.name}`} onPress={() => { setLinkError(false); void Linking.openURL(url).catch(() => setLinkError(true)); }} />}
     {linkError && <Text accessibilityRole="alert">Não foi possível abrir a oferta.</Text>}

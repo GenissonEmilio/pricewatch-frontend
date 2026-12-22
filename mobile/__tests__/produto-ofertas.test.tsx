@@ -26,6 +26,18 @@ test('adapter consulta ofertas do mesmo produto, incluindo a vencida, sem mistur
   expect(offers.some(offer => offer.id === offer.productId)).toBe(false);
 });
 
+test('adapter preserva validade, disponibilidade e fonte da API e não troca falha por fixture', async () => {
+  const mock = createMockApi({ scenario: 'expired' });
+  const api = createApiAdapter(createSessionClient({ baseUrl: 'https://mock.example.invalid/api/v1', transport: mock.transport }));
+  const product = await api.call('getProduct', { path: { id: mockProductId } });
+  const offers = await loadEquivalentOffers(api, mockProductId, new AbortController().signal);
+  expect(product.data.lowestEligiblePrice).toBeNull();
+  expect(offers.every(offer => offer.freshness === 'expired' && !offer.eligible)).toBe(true);
+  expect(offers.every(offer => offer.source.name && offer.latest.fetchedAt && offer.validUntil)).toBe(true);
+  mock.failNext();
+  await expect(api.call('getProduct', { path: { id: mockProductId } })).rejects.toThrow();
+});
+
 test('só aceita endereço HTTPS sem credenciais', () => {
   expect(validOfferUrl('https://loja.example/oferta')).toBe('https://loja.example/oferta');
   expect(validOfferUrl('http://loja.example/oferta')).toBeUndefined();
@@ -78,4 +90,36 @@ test('falha do modo real fica visível e permite tentar novamente', async () => 
   expect(await screen.findByText('Falha ao consultar o produto.')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledTimes(4));
+});
+
+test('atualização troca preço vencido por captura nova e falha não mostra preço fictício', async () => {
+  const expired = createFixtures('expired');
+  const fresh = createFixtures();
+  let state: 'expired' | 'fresh' | 'error' = 'expired';
+  jest.mocked(priceWatchApi!.call).mockImplementation(async operation => {
+    if (state === 'error') throw new Error('offline');
+    const fixtures = state === 'expired' ? expired : fresh;
+    return operation === 'getProduct' ? { data: fixtures.products[0] } as never
+      : { data: fixtures.offers.filter(offer => offer.productId === mockProductId), meta: { page: 1, pageSize: 20, total: 3 } } as never;
+  });
+
+  await render(<ProductScreen />);
+  expect(await screen.findByText('Sem oferta elegível no momento.')).toBeOnTheScreen();
+  expect(screen.getAllByText(/preço vencido/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Capturado em/).length).toBeGreaterThan(0);
+  expect(screen.getByText(/capturas periódicas/)).toBeOnTheScreen();
+
+  state = 'fresh';
+  await fireEvent.press(screen.getByRole('button', { name: 'Atualizar dados' }));
+  expect(await screen.findByText(/Menor preço elegível/)).toBeOnTheScreen();
+  expect(screen.getByText(/Menor oferta: Loja Exemplo · Fonte: Fonte fictícia/)).toBeOnTheScreen();
+  expect(screen.getAllByText(/Válid[ao] até/).length).toBeGreaterThan(0);
+
+  state = 'error';
+  await fireEvent.press(screen.getByRole('button', { name: 'Atualizar dados' }));
+  expect(await screen.findByText('Falha ao consultar o produto.')).toBeOnTheScreen();
+  expect(screen.queryByText(/Menor preço elegível/)).toBeNull();
+  state = 'fresh';
+  await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText(/Menor preço elegível/)).toBeOnTheScreen();
 });

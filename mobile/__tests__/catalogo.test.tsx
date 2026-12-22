@@ -61,6 +61,21 @@ test('adapter e mock reais percorrem páginas, vazio e recuperação', async () 
   expect(view.result.current.products).toEqual([]);
 });
 
+test('atualizar catálogo consulta novamente e falha não conserva preço antigo como atual', async () => {
+  const call = jest.fn().mockResolvedValueOnce(page([products[0]], 1, 1))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(page([products[1]], 1, 1));
+  const api = { call } as unknown as ReturnType<typeof createApiAdapter>;
+  const view = await renderHook(() => useCatalog(api, '', undefined, 2));
+  await waitFor(() => expect(view.result.current.products).toEqual([products[0]]));
+  await act(() => view.result.current.refresh());
+  await waitFor(() => expect(view.result.current.error).toBe(true));
+  expect(view.result.current.products).toEqual([]);
+  await act(() => view.result.current.refresh());
+  await waitFor(() => expect(view.result.current.products).toEqual([products[1]]));
+  expect(call).toHaveBeenCalledTimes(3);
+});
+
 test('tela apresenta preço, categoria, erro de próxima página e nova tentativa', async () => {
   const call = jest.mocked(priceWatchApi!.call);
   let attempts = 0;

@@ -37,6 +37,7 @@ export default function PriceHistoryScreen() {
 
   return <ScrollView contentContainerStyle={styles.container}>
     <Text accessibilityRole="header" style={styles.heading}>Histórico de preços</Text>
+    <Text>Histórico de capturas periódicas. Atualizar consulta os dados disponíveis; não solicita nova captura em tempo real.</Text>
     <View style={styles.periods} accessibilityRole="radiogroup">
       {periods.map(period => <Button key={period} title={`${period} dias${days === period ? ' selecionado' : ''}`}
         onPress={() => setDays(period)} />)}
@@ -58,9 +59,11 @@ export default function PriceHistoryScreen() {
           <Text>{new Date(snapshot.observation.observedAt).toLocaleString('pt-BR')} · {snapshot.observation.priceCents === null || !snapshot.observation.currency
             ? 'Preço indisponível' : formatMoney(snapshot.observation.priceCents, snapshot.observation.currency)}</Text>
           <Text>Loja: {snapshot.seller.name} · Origem: {snapshot.source.name}</Text>
+          <Text>Capturada em {new Date(snapshot.observation.fetchedAt).toLocaleString('pt-BR')}</Text>
         </View>)}
       </View>)
       : <Text>Nenhuma captura encontrada nos últimos {days} dias.</Text>)}
+    {current && 'snapshots' in current && <Button title="Atualizar histórico" onPress={() => setAttempt(value => value + 1)} />}
     <Link href={{ pathname: '/produtos/[productId]', params: { productId } }} style={styles.link}>Voltar ao produto</Link>
   </ScrollView>;
 }
