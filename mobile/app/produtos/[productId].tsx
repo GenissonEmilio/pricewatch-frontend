@@ -8,6 +8,7 @@ import { HttpError } from '@/api/client';
 import type { Offer, Product } from '@/api/contract.generated';
 import { formatMoney, formatOfferPrice, loadEquivalentOffers, validOfferUrl } from '@/features/produto/ofertas';
 import { Text } from '@/components/Themed';
+import { AppButton } from '@/components/ui';
 import { isProductId } from '@/features/push/product-id';
 
 type ProductResult = { id: string; product: Product; offers: Offer[] } | { id: string; message: string };
@@ -73,6 +74,9 @@ function ProductDetails({ product, offers }: { product: Product; offers: Offer[]
           <Text>Observado em {new Date(price.observedAt).toLocaleString('pt-BR')}</Text>
         </>
       ) : <Text>Sem oferta elegível no momento.</Text>}
+      <Link href={{ pathname: '/alertas/novo/[productId]', params: { productId: product.id } }} asChild>
+        <AppButton label={`Monitorar ${product.name}`} />
+      </Link>
       <Text accessibilityRole="header" style={styles.heading}>Ofertas equivalentes</Text>
       {offers.length ? offers.map(offer => <OfferDetails key={offer.id} offer={offer} />) : <Text>Nenhuma oferta encontrada.</Text>}
     </>
