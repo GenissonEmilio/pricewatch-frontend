@@ -20,7 +20,7 @@ npm ci
 npm start
 ```
 
-Para usar a API real, copie `.env.example` para `.env.local` dentro
+Para usar uma API real, copie `.env.example` para `.env.local` dentro
 de `mobile` e configure `EXPO_PUBLIC_API_URL` com o endereço da API
 até `/api/v1`. A variável é pública. Use nela somente o endereço.
 Falhas do transporte real chegam ao chamador.
@@ -31,16 +31,17 @@ Para validar com mock explícito no Android, rode:
 EXPO_PUBLIC_API_TRANSPORT=mock npm start -- --go
 ```
 
-No Expo Go, abra **Catálogo**, toque em **Consultar API**, simule
-uma falha e tente novamente. Em **Cenários do contrato**, consulte produtos,
-lista vazia, ofertas sem estoque e preço vencido. **Testar sessão, alerta e
-leitura** executa login, criação/pausa/consulta/exclusão de alerta, leitura de
-notificação e logout pelo mesmo adapter HTTP. Depois alterne entre
-**Catálogo** e **Monitoramento**. A demonstração fica disponível em desenvolvimento.
+No Expo Go, abra **Catálogo** e aguarde a primeira página. Toque em
+**Simular falha ao carregar mais** e confira que os produtos já carregados
+continuam visíveis. Toque em **Tentar novamente** e, se houver mais páginas,
+use **Carregar mais** até aparecer **Você chegou ao fim da lista**.
+Altere a categoria para conferir que a consulta reinicia na primeira página.
 
 Os dados são fictícios e usam o relógio fixo `2026-12-05T12:15:00Z`.
-Cada cenário reinicia os dados em memória. Veja o [guia da FE-005](docs/FE-005.md)
-para consumir o adapter tipado e controlar fixtures nos testes.
+O mock conserva os dados em memória durante a execução do app. Veja o
+[guia da FE-005](docs/FE-005.md) para consumir o adapter tipado e controlar
+fixtures nos testes, e o [roteiro da FE-012](docs/FE-012.md) para
+conferir a paginação do catálogo.
 
 Para instalar o development build e validar push com a API real em um
 celular, siga o [roteiro da FE-024](docs/FE-024.md).

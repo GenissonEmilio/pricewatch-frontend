@@ -23,8 +23,10 @@ export default function CatalogoScreen() {
     ? 'Informe valores em reais com até duas casas decimais.'
     : minPriceCents !== undefined && maxPriceCents !== undefined && minPriceCents > maxPriceCents
       ? 'O preço mínimo deve ser menor ou igual ao máximo.' : undefined;
+  const searchPending = search.trim() !== q;
+  const canQuery = !priceError && !searchPending;
   const catalog = useCatalog(priceWatchApi, q, categoryId, isMockApi ? 2 : 20,
-    minPriceCents, maxPriceCents, !priceError);
+    minPriceCents, maxPriceCents, canQuery);
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 350);
@@ -56,7 +58,8 @@ export default function CatalogoScreen() {
   if (!priceWatchApi) return <ScreenState kind="error" title="Configure uma URL válida para a API" />;
 
   return <FlatList
-    data={priceError ? [] : catalog.products}
+    data={canQuery ? catalog.products : []}
+    keyboardShouldPersistTaps="handled"
     keyExtractor={product => product.id}
     contentContainerStyle={styles.container}
     ListHeaderComponent={<View style={styles.section}>
@@ -82,12 +85,12 @@ export default function CatalogoScreen() {
       </Link>
     </View>}
     ListFooterComponent={<View style={styles.section}>
-      {!priceError && catalog.loading && <ScreenState kind="loading" title="Carregando produtos…" />}
-      {!priceError && catalog.error && <ScreenState kind="error" title={catalog.products.length ? 'Falha ao carregar mais produtos' : 'Falha ao carregar produtos'} onRetry={() => void catalog.load()} />}
-      {!priceError && !catalog.loading && !catalog.error && !catalog.products.length && <ScreenState kind="empty" title="Nenhum produto encontrado" />}
-      {!priceError && !catalog.loading && !catalog.error && catalog.hasMore && <AppButton label="Carregar mais" onPress={() => void catalog.load()} />}
-      {!priceError && !catalog.hasMore && catalog.products.length > 0 && <Text>Você chegou ao fim da lista.</Text>}
-      {isMockApi && catalog.hasMore && !catalog.loading && <AppButton label="Simular falha ao carregar mais" variant="secondary" onPress={() => { simulateNextApiFailure(); void catalog.load(); }} />}
+      {!priceError && (searchPending || catalog.loading) && <ScreenState kind="loading" title="Carregando produtos…" />}
+      {canQuery && catalog.error && <ScreenState kind="error" title={catalog.products.length ? 'Falha ao carregar mais produtos' : 'Falha ao carregar produtos'} onRetry={() => void catalog.load()} />}
+      {canQuery && !catalog.loading && !catalog.error && !catalog.products.length && <ScreenState kind="empty" title="Nenhum produto encontrado" />}
+      {canQuery && !catalog.loading && !catalog.error && catalog.hasMore && <AppButton label="Carregar mais" onPress={() => void catalog.load()} />}
+      {canQuery && !catalog.hasMore && catalog.products.length > 0 && <Text>Você chegou ao fim da lista.</Text>}
+      {isMockApi && canQuery && catalog.hasMore && !catalog.loading && <AppButton label="Simular falha ao carregar mais" variant="secondary" onPress={() => { simulateNextApiFailure(); void catalog.load(); }} />}
     </View>}
   />;
 }
