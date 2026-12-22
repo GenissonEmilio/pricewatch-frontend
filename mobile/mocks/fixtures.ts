@@ -84,6 +84,16 @@ export function createFixtures(scenario: MockScenario = 'default') {
     id: mockId('a', 100 + index), offerId: offer.id, seller: clone(offer.seller),
     source: clone(offer.source), observation: clone(offer.latest),
   }));
+  // Capturas de demonstração em janelas distintas, sempre associadas à mesma oferta.
+  snapshots.push(...[45, 75].map((daysAgo, index) => ({
+    id: mockId('a', 200 + index), offerId: fresh.id, seller: clone(fresh.seller), source: clone(fresh.source),
+    observation: {
+      ...clone(fresh.latest),
+      priceCents: (fresh.latest.priceCents ?? 0) + (index + 1) * 10000,
+      observedAt: new Date(Date.parse(MOCK_NOW) - daysAgo * 86400000).toISOString(),
+      fetchedAt: new Date(Date.parse(MOCK_NOW) - daysAgo * 86400000).toISOString(),
+    },
+  })));
   const alerts = clone(examples.AlertList.value.data) as Alert[];
   const notifications = clone(examples.NotificationList.value.data) as Notification[];
   if (scenario === 'empty') {

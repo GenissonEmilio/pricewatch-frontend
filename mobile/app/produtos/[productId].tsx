@@ -53,6 +53,7 @@ export default function ProductScreen() {
         </>
       )}
       {current && 'product' in current && <ProductDetails product={current.product} offers={current.offers} />}
+      {validId && <Link href={{ pathname: '/produtos/[productId]/historico', params: { productId } }} style={styles.link}>Ver histórico de preços</Link>}
       <Link href="/(tabs)/catalogo" style={styles.link}>Abrir catálogo</Link>
     </ScrollView>
   );
