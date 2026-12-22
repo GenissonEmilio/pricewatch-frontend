@@ -1,161 +1,76 @@
 import { Link } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Button, ScrollView, StyleSheet } from 'react-native';
-
-import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
-import type { ProductList } from '@/api/contract.generated';
-import { ContractDemo } from '@/components/ContractDemo';
+import { useEffect, useState } from 'react';
+import { FlatList, StyleSheet } from 'react-native';
+import { isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
+import type { Category } from '@/api/contract.generated';
 import { Text, View } from '@/components/Themed';
-import { AppButton, ScreenState } from '@/components/ui';
-import { apiConfig } from '@/config/api';
+import { AppButton, AppField, ScreenState } from '@/components/ui';
+import { useCatalog } from '@/features/catalogo/useCatalog';
 
 export default function CatalogoScreen() {
-  const [message, setMessage] = useState('Consulte a API de teste.');
-  const [loading, setLoading] = useState(false);
-  const activeRequest = useRef<AbortController | undefined>(undefined);
+  const [search, setSearch] = useState('');
+  const [q, setQuery] = useState('');
+  const [categoryId, setCategory] = useState<string>();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryError, setCategoryError] = useState(false);
+  const [categoryAttempt, retryCategories] = useState(0);
+  const catalog = useCatalog(priceWatchApi, q, categoryId, isMockApi ? 2 : 20);
 
-  useEffect(() => () => activeRequest.current?.abort(), []);
-
-  async function checkHealth(simulateFailure = false) {
-    if (!apiClient || activeRequest.current) return;
-
+  useEffect(() => {
     const controller = new AbortController();
-    activeRequest.current = controller;
-
-    if (simulateFailure) simulateNextApiFailure();
-
-    setLoading(true);
-    setMessage('Consultando…');
-
-    try {
-      await apiClient.getHealth(controller.signal);
-      if (!controller.signal.aborted) setMessage('API de teste respondeu com sucesso.');
-    } catch {
-      if (!controller.signal.aborted) {
-        setMessage('Falha ao consultar a API de teste. Tente novamente.');
+    async function loadCategories() {
+      if (!priceWatchApi) return;
+      setCategoryError(false);
+      try {
+        const items = new Map<string, Category>();
+        for (let page = 1; ; page += 1) {
+          const result = await priceWatchApi.call('listCategories', { query: { page, pageSize: 50 }, signal: controller.signal });
+          if (controller.signal.aborted) return;
+          for (const category of result.data) items.set(category.id, category);
+          if (!result.data.length || page * result.meta.pageSize >= result.meta.total) break;
+        }
+        setCategories([...items.values()]);
+      } catch {
+        if (!controller.signal.aborted) setCategoryError(true);
       }
-    } finally {
-      activeRequest.current = undefined;
-      if (!controller.signal.aborted) setLoading(false);
     }
-  }
+    void loadCategories();
+    return () => controller.abort();
+  }, [categoryAttempt]);
 
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
+  if (!priceWatchApi) return <ScreenState kind="error" title="Configure uma URL válida para a API" />;
+
+  return <FlatList
+    data={catalog.products}
+    keyExtractor={product => product.id}
+    contentContainerStyle={styles.container}
+    ListHeaderComponent={<View style={styles.section}>
       <Text style={styles.title}>Catálogo</Text>
-
-      <Text style={styles.description}>
-        Encontre produtos e consulte ofertas.
-      </Text>
-
-      {!isMockApi && apiConfig.status === 'invalid' && (
-        <Text accessibilityRole="alert">A URL da API é inválida.</Text>
-      )}
-
-      <AlertProducts />
-
-      {isMockApi && (
-        <View style={styles.demo}>
-          <Text accessibilityRole="header">API simulada</Text>
-          <Text accessibilityLiveRegion="polite">{message}</Text>
-          <Button title="Consultar API" disabled={loading} onPress={() => void checkHealth()} />
-          <Button title="Simular falha" disabled={loading} onPress={() => void checkHealth(true)} />
-        </View>
-      )}
-      {isMockApi && <ContractDemo />}
-    </ScrollView>
-  );
+      {isMockApi && <Text>Dados simulados de desenvolvimento</Text>}
+      <AppField label="Buscar produtos" value={search} onChangeText={setSearch} maxLength={120} onSubmitEditing={() => setQuery(search.trim())} />
+      <AppButton label="Buscar" onPress={() => setQuery(search.trim())} />
+      <Text accessibilityRole="header">Categoria</Text>
+      <AppButton label="Todas as categorias" variant={categoryId ? 'secondary' : 'primary'} onPress={() => setCategory(undefined)} />
+      {categories.map(category => <AppButton key={category.id} label={category.name} variant={categoryId === category.id ? 'primary' : 'secondary'} onPress={() => setCategory(category.id)} />)}
+      {categoryError && <ScreenState kind="error" title="Falha ao carregar categorias" onRetry={() => retryCategories(value => value + 1)} />}
+    </View>}
+    renderItem={({ item }) => <View style={styles.section}>
+      <Text style={styles.title}>{item.name}</Text>
+      <Text>{categories.find(category => category.id === item.categoryId)?.name ?? 'Categoria indisponível'}</Text>
+      <Text>{Object.values(item.variantAttributes).join(' · ')}</Text>
+      <Text>{item.lowestEligiblePrice ? (item.lowestEligiblePrice.priceCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: item.lowestEligiblePrice.currency }) : 'Sem preço elegível'}</Text>
+      <Link href={{ pathname: '/alertas/novo/[productId]', params: { productId: item.id } }} asChild>
+        <AppButton label={`Monitorar ${item.name}`} variant="secondary" />
+      </Link>
+    </View>}
+    ListFooterComponent={<View style={styles.section}>
+      {catalog.loading && <ScreenState kind="loading" title="Carregando produtos…" />}
+      {catalog.error && <ScreenState kind="error" title={catalog.products.length ? 'Falha ao carregar mais produtos' : 'Falha ao carregar produtos'} onRetry={() => void catalog.load()} />}
+      {!catalog.loading && !catalog.error && !catalog.products.length && <ScreenState kind="empty" title="Nenhum produto encontrado" />}
+      {!catalog.loading && !catalog.error && catalog.hasMore && <AppButton label="Carregar mais" onPress={() => void catalog.load()} />}
+      {!catalog.hasMore && catalog.products.length > 0 && <Text>Você chegou ao fim da lista.</Text>}
+      {isMockApi && catalog.hasMore && !catalog.loading && <AppButton label="Simular falha ao carregar mais" variant="secondary" onPress={() => { simulateNextApiFailure(); void catalog.load(); }} />}
+    </View>}
+  />;
 }
-
-function AlertProducts() {
-  const [products, setProducts] = useState<ProductList>();
-  const [loading, setLoading] = useState(false);
-  const [failedPage, setFailedPage] = useState<number>();
-  const request = useRef<AbortController | undefined>(undefined);
-
-  useEffect(() => () => request.current?.abort(), []);
-
-  async function load(page: number) {
-    if (!priceWatchApi || request.current) return;
-
-    const controller = new AbortController();
-    request.current = controller;
-    setLoading(true);
-    setFailedPage(undefined);
-
-    try {
-      const result = await priceWatchApi.call('listProducts', {
-        query: { page, pageSize: 20 },
-        signal: controller.signal,
-      });
-      if (!controller.signal.aborted) setProducts(result);
-    } catch {
-      if (!controller.signal.aborted) setFailedPage(page);
-    } finally {
-      if (request.current === controller) request.current = undefined;
-      if (!controller.signal.aborted) setLoading(false);
-    }
-  }
-
-  if (!priceWatchApi) return null;
-
-  return (
-    <View style={styles.products}>
-      {loading ? (
-        <ScreenState kind="loading" title="Carregando produtos…" />
-      ) : failedPage !== undefined ? (
-        <ScreenState
-          kind="error"
-          title="Falha ao carregar produtos"
-          onRetry={() => void load(failedPage)}
-        />
-      ) : !products ? (
-        <AppButton label="Escolher produto para alerta" onPress={() => void load(1)} />
-      ) : products.data.length === 0 ? (
-        <ScreenState kind="empty" title="Nenhum produto disponível" />
-      ) : (
-        <>
-          <Text accessibilityRole="header">Escolha o produto do alerta</Text>
-          {products.data.map((product) => (
-            <Link
-              key={product.id}
-              href={{ pathname: '/alertas/novo/[productId]', params: { productId: product.id } }}
-              asChild
-            >
-              <AppButton label={product.name} variant="secondary" />
-            </Link>
-          ))}
-          {products.meta.page > 1 && (
-            <AppButton label="Página anterior" onPress={() => void load(products.meta.page - 1)} />
-          )}
-          {products.meta.page * products.meta.pageSize < products.meta.total && (
-            <AppButton label="Próxima página" onPress={() => void load(products.meta.page + 1)} />
-          )}
-        </>
-      )}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-  },
-  description: {
-    fontSize: 16,
-    textAlign: 'center',
-  },
-  products: { alignSelf: 'stretch', gap: 8, marginTop: 24 },
-  demo: {
-    alignSelf: 'stretch',
-    paddingTop: 24,
-    gap: 8,
-  },
-});
+const styles = StyleSheet.create({ container: { padding: 24, gap: 16 }, section: { gap: 12, paddingVertical: 12 }, title: { fontSize: 20, fontWeight: 'bold' } });

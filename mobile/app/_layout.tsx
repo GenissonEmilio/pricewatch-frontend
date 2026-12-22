@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
-import { apiClient } from '@/api/app-client';
+import { apiClient, isMockApi, priceWatchApi } from '@/api/app-client';
 import { useColorScheme } from '@/components/useColorScheme';
 import { isPushTestEnabled } from '@/features/push/native-push';
 import { PushNotificationNavigation } from '@/features/push/PushNotificationNavigation';
