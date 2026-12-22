@@ -6,15 +6,30 @@ import type { Category } from '@/api/contract.generated';
 import { Text, View } from '@/components/Themed';
 import { AppButton, AppField, ScreenState } from '@/components/ui';
 import { useCatalog } from '@/features/catalogo/useCatalog';
+import { parsePriceFilter } from '@/features/catalogo/priceFilter';
 
 export default function CatalogoScreen() {
   const [search, setSearch] = useState('');
   const [q, setQuery] = useState('');
+  const [minimum, setMinimum] = useState('');
+  const [maximum, setMaximum] = useState('');
   const [categoryId, setCategory] = useState<string>();
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryError, setCategoryError] = useState(false);
   const [categoryAttempt, retryCategories] = useState(0);
-  const catalog = useCatalog(priceWatchApi, q, categoryId, isMockApi ? 2 : 20);
+  const minPriceCents = parsePriceFilter(minimum);
+  const maxPriceCents = parsePriceFilter(maximum);
+  const priceError = Number.isNaN(minPriceCents) || Number.isNaN(maxPriceCents)
+    ? 'Informe valores em reais com até duas casas decimais.'
+    : minPriceCents !== undefined && maxPriceCents !== undefined && minPriceCents > maxPriceCents
+      ? 'O preço mínimo deve ser menor ou igual ao máximo.' : undefined;
+  const catalog = useCatalog(priceWatchApi, q, categoryId, isMockApi ? 2 : 20,
+    minPriceCents, maxPriceCents, !priceError);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,14 +56,17 @@ export default function CatalogoScreen() {
   if (!priceWatchApi) return <ScreenState kind="error" title="Configure uma URL válida para a API" />;
 
   return <FlatList
-    data={catalog.products}
+    data={priceError ? [] : catalog.products}
     keyExtractor={product => product.id}
     contentContainerStyle={styles.container}
     ListHeaderComponent={<View style={styles.section}>
       <Text style={styles.title}>Catálogo</Text>
       {isMockApi && <Text>Dados simulados de desenvolvimento</Text>}
-      <AppField label="Buscar produtos" value={search} onChangeText={setSearch} maxLength={120} onSubmitEditing={() => setQuery(search.trim())} />
-      <AppButton label="Buscar" onPress={() => setQuery(search.trim())} />
+      <AppField label="Buscar produtos" value={search} onChangeText={setSearch} maxLength={120} />
+      <AppField label="Preço mínimo (R$)" value={minimum} onChangeText={setMinimum} keyboardType="decimal-pad" />
+      <AppField label="Preço máximo (R$)" value={maximum} onChangeText={setMaximum} keyboardType="decimal-pad" />
+      {priceError && <Text accessibilityRole="alert">{priceError}</Text>}
+      <AppButton label="Limpar filtros" variant="secondary" onPress={() => { setSearch(''); setQuery(''); setCategory(undefined); setMinimum(''); setMaximum(''); }} />
       <Text accessibilityRole="header">Categoria</Text>
       <AppButton label="Todas as categorias" variant={categoryId ? 'secondary' : 'primary'} onPress={() => setCategory(undefined)} />
       {categories.map(category => <AppButton key={category.id} label={category.name} variant={categoryId === category.id ? 'primary' : 'secondary'} onPress={() => setCategory(category.id)} />)}
@@ -64,11 +82,11 @@ export default function CatalogoScreen() {
       </Link>
     </View>}
     ListFooterComponent={<View style={styles.section}>
-      {catalog.loading && <ScreenState kind="loading" title="Carregando produtos…" />}
-      {catalog.error && <ScreenState kind="error" title={catalog.products.length ? 'Falha ao carregar mais produtos' : 'Falha ao carregar produtos'} onRetry={() => void catalog.load()} />}
-      {!catalog.loading && !catalog.error && !catalog.products.length && <ScreenState kind="empty" title="Nenhum produto encontrado" />}
-      {!catalog.loading && !catalog.error && catalog.hasMore && <AppButton label="Carregar mais" onPress={() => void catalog.load()} />}
-      {!catalog.hasMore && catalog.products.length > 0 && <Text>Você chegou ao fim da lista.</Text>}
+      {!priceError && catalog.loading && <ScreenState kind="loading" title="Carregando produtos…" />}
+      {!priceError && catalog.error && <ScreenState kind="error" title={catalog.products.length ? 'Falha ao carregar mais produtos' : 'Falha ao carregar produtos'} onRetry={() => void catalog.load()} />}
+      {!priceError && !catalog.loading && !catalog.error && !catalog.products.length && <ScreenState kind="empty" title="Nenhum produto encontrado" />}
+      {!priceError && !catalog.loading && !catalog.error && catalog.hasMore && <AppButton label="Carregar mais" onPress={() => void catalog.load()} />}
+      {!priceError && !catalog.hasMore && catalog.products.length > 0 && <Text>Você chegou ao fim da lista.</Text>}
       {isMockApi && catalog.hasMore && !catalog.loading && <AppButton label="Simular falha ao carregar mais" variant="secondary" onPress={() => { simulateNextApiFailure(); void catalog.load(); }} />}
     </View>}
   />;
