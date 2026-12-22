@@ -59,6 +59,9 @@ export default function CatalogoScreen() {
       <Text>{categories.find(category => category.id === item.categoryId)?.name ?? 'Categoria indisponível'}</Text>
       <Text>{Object.values(item.variantAttributes).join(' · ')}</Text>
       <Text>{item.lowestEligiblePrice ? (item.lowestEligiblePrice.priceCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: item.lowestEligiblePrice.currency }) : 'Sem preço elegível'}</Text>
+      <Link href={{ pathname: '/produtos/[productId]', params: { productId: item.id } }} asChild>
+        <AppButton label={`Ver ofertas de ${item.name}`} variant="secondary" />
+      </Link>
       <Link href={{ pathname: '/alertas/novo/[productId]', params: { productId: item.id } }} asChild>
         <AppButton label={`Monitorar ${item.name}`} variant="secondary" />
       </Link>
