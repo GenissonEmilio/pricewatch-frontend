@@ -10,11 +10,38 @@ import { createMockApi } from '@/mocks/transport';
 import * as Linking from 'expo-linking';
 
 const mockProductId = createFixtures().products[0].id;
-jest.mock('expo-router', () => ({ Link: ({ children }: { children: React.ReactNode }) => require('react').createElement(require('react-native').Text, null, children), useLocalSearchParams: () => ({ productId: mockProductId }) }));
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => ({
+  Link: ({ children, href, asChild }: { children: React.ReactNode; href: unknown; asChild?: boolean }) => {
+    const React = require('react') as typeof import('react');
+    return asChild
+      ? React.cloneElement(children as React.ReactElement<{ onPress?: () => void }>, { onPress: () => mockNavigate(href) })
+      : React.createElement(require('react-native').Text, null, children);
+  },
+  useLocalSearchParams: () => ({ productId: mockProductId }),
+}));
 jest.mock('@/api/app-client', () => ({ priceWatchApi: { call: jest.fn() } }));
 jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
 
 beforeEach(() => jest.clearAllMocks());
+
+test('Monitorar abre o formulário com o produto estável ao trocar a loja mais barata', async () => {
+  const fixtures = createFixtures();
+  const original = fixtures.products[0];
+  for (const offerId of fixtures.offers.filter(offer => offer.productId === mockProductId).slice(0, 2).map(offer => offer.id)) {
+    const product = { ...original, lowestEligiblePrice: { ...original.lowestEligiblePrice!, offerId } };
+    jest.mocked(priceWatchApi!.call).mockImplementation(async operation => operation === 'getProduct'
+      ? { data: product } as never
+      : { data: fixtures.offers.filter(offer => offer.productId === mockProductId), meta: { page: 1, pageSize: 20, total: 2 } } as never);
+    const view = await render(<ProductScreen />);
+    await screen.findByText(product.name);
+    await fireEvent.press(screen.getByRole('button', { name: `Monitorar ${product.name}` }));
+    await view.unmount();
+  }
+  expect(mockNavigate).toHaveBeenCalledTimes(2);
+  expect(mockNavigate).toHaveBeenNthCalledWith(1, { pathname: '/alertas/novo/[productId]', params: { productId: mockProductId } });
+  expect(mockNavigate).toHaveBeenNthCalledWith(2, { pathname: '/alertas/novo/[productId]', params: { productId: mockProductId } });
+});
 
 test('adapter consulta ofertas do mesmo produto, incluindo a vencida, sem misturar variantes', async () => {
   const mock = createMockApi();
@@ -91,7 +118,6 @@ test('falha do modo real fica visível e permite tentar novamente', async () => 
   await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledTimes(4));
 });
-
 test('atualização troca preço vencido por captura nova e falha não mostra preço fictício', async () => {
   const expired = createFixtures('expired');
   const fresh = createFixtures();
