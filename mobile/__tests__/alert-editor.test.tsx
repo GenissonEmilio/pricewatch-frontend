@@ -19,7 +19,7 @@ jest.mock('@/api/app-client', () => ({
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockRouteParams,
-  router: { dismissTo: jest.fn(), replace: jest.fn() },
+  router: { dismissTo: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn() },
 }));
 
 const call = jest.mocked(priceWatchApi!.call);
@@ -31,6 +31,9 @@ let mockRouteParams: { productId?: string; alertId?: string };
 beforeEach(() => {
   call.mockReset();
   jest.mocked(router.dismissTo).mockClear();
+  jest.mocked(router.back).mockClear();
+  jest.mocked(router.replace).mockClear();
+  jest.mocked(router.canGoBack).mockReturnValue(true);
   mockRouteParams = { productId: product.id };
 });
 
@@ -51,6 +54,19 @@ test('bloqueia o cadastro com o alvo vazio', async () => {
 
   expect(screen.getByText('Informe um valor de R$ 0,01 a R$ 21.474.836,47.')).toBeOnTheScreen();
   expect(call).toHaveBeenCalledTimes(1);
+});
+
+test('volta ao fluxo anterior e usa catálogo como retorno de link direto', async () => {
+  call.mockResolvedValueOnce({ data: product });
+  await render(<NewAlertScreen />);
+  await screen.findByText(product.name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Voltar à tela anterior' }));
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect(router.replace).not.toHaveBeenCalled();
+
+  jest.mocked(router.canGoBack).mockReturnValue(false);
+  await fireEvent.press(screen.getByRole('button', { name: 'Voltar à tela anterior' }));
+  expect(router.replace).toHaveBeenCalledWith('/(tabs)/catalogo');
 });
 
 test('cria com o productId da rota e só confirma depois da resposta', async () => {
