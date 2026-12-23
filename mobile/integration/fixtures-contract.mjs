@@ -124,7 +124,7 @@ test('adapter serializa filtros, paginação, IDs, envelopes, ofertas e históri
   assert.ok(offers.data.some((offer) => offer.freshness === 'expired' && !offer.eligible));
   assert.ok(offers.data.some((offer) => offer.latest.currency === 'USD' && !offer.eligible));
   const history = await api.call('listPriceHistory', { path: { id: product.data.id }, query: { days: 60, offerId: offers.data[0].id } });
-  assert.equal(history.meta.total, 1);
+  assert.equal(history.meta.total, 2);
   assert.equal(history.data[0].offerId, offers.data[0].id);
   assert.ok(exchanges.some((exchange) => exchange.url.includes('q=TEL%C3%89FONE&page=1&pageSize=2')));
   await assert.rejects(api.call('listProducts', { query: { minPriceCents: 200, maxPriceCents: 100 } }), { status: 400, code: 'VALIDATION_ERROR' });

@@ -64,6 +64,7 @@ test('tela apresenta ofertas e abre somente o link validado', async () => {
   jest.mocked(Linking.openURL).mockResolvedValue(undefined as never);
   await render(<ProductScreen />);
   expect(await screen.findByText('Ofertas equivalentes')).toBeOnTheScreen();
+  expect(screen.getByText('Ver histórico de preços')).toBeOnTheScreen();
   expect(screen.getAllByText('Origem: ' + offer.source.name)).toHaveLength(2);
   expect(screen.getAllByText('Frete não informado')).toHaveLength(2);
   expect(screen.getAllByRole('button', { name: /Abrir oferta/ })).toHaveLength(1);
