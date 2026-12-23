@@ -15,6 +15,21 @@ jest.mock('@/api/app-client', () => ({ priceWatchApi: { call: jest.fn() }, isMoc
 const products = createFixtures().products;
 const page = (data: typeof products, current = 1, total = 4) => ({ data, meta: { page: current, pageSize: 2, total } });
 
+test('nova observação HTTP aparece após recarga mantendo a variante', async () => {
+  const mock = createMockApi();
+  const api = createApiAdapter(createSessionClient({ baseUrl: 'https://mock.example.invalid/api/v1', transport: mock.transport }));
+  const view = await renderHook(() => useCatalog(api, '', undefined, 20));
+  await waitFor(() => expect(view.result.current.products.length).toBeGreaterThan(0));
+  const product = view.result.current.products.find(item => item.lowestEligiblePrice)!;
+  const offerId = product.lowestEligiblePrice!.offerId;
+  mock.advanceTime(60000);
+  mock.observePrice(offerId, 123456);
+  await act(() => view.result.current.refresh());
+  await waitFor(() => expect(view.result.current.products.find(item => item.id === product.id)?.lowestEligiblePrice?.priceCents).toBe(123456));
+  const history = await api.call('listPriceHistory', { path: { id: product.id }, query: { offerId, days: 30 } });
+  expect(history.data[0].observation.priceCents).toBe(123456);
+});
+
 test('acumula sem duplicar, preserva a lista na falha e repete a página pendente', async () => {
   const call = jest.fn().mockResolvedValueOnce(page(products.slice(0, 2)))
     .mockRejectedValueOnce(new Error('offline'))

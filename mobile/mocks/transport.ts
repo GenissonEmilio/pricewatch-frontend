@@ -274,6 +274,14 @@ export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenari
   return {
     transport,
     credentials: { ...mockCredentials },
+    observePrice(offerId: string, priceCents: number) {
+      const offer = state.offers.find(item => item.id === offerId);
+      if (!offer || !Number.isSafeInteger(priceCents) || priceCents <= 0 || priceCents > 2147483647) throw new Error('Observação simulada inválida.');
+      offer.latest = { ...offer.latest, priceCents, currency: 'BRL', availability: 'in_stock', shipping: { status: 'unknown' }, observedAt: timestamp(), fetchedAt: timestamp() };
+      offer.validUntil = new Date(clock + 6 * 3600000).toISOString();
+      state.snapshots.push({ id: mockId('a', 1000 + ++sequence), offerId, seller: { ...offer.seller }, source: { ...offer.source }, observation: { ...offer.latest } });
+      updatePrices();
+    },
     failNext(next: Failure = { kind: 'network' }) { failure = next; },
     advanceTime(milliseconds: number) {
       if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new Error('Avanço de tempo inválido.');
