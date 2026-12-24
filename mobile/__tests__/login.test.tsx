@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { createApiAdapter } from '@/api/adapter';
 import { priceWatchApi } from '@/api/app-client';
@@ -17,12 +17,14 @@ jest.mock('@/api/app-client', () => ({
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   router: { replace: jest.fn() },
+  useLocalSearchParams: jest.fn(),
 }));
 
 const login = jest.mocked(priceWatchApi!.login);
 
 beforeEach(() => {
   login.mockReset();
+  jest.mocked(useLocalSearchParams).mockReturnValue({});
   jest.mocked(router.replace).mockClear();
 });
 
@@ -86,4 +88,19 @@ test('falha de rede mostra uma mensagem própria e mantém a sessão fechada', a
   expect(client.getSession()).toBeUndefined();
   expect(router.replace).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
+});
+test('retoma o produto do push após login bem-sucedido', async () => {
+  const { mock } = setupLogin();
+  const productId = 'a0000000-0000-4000-8000-000000000002';
+  jest.mocked(useLocalSearchParams).mockReturnValue({ pushProductId: productId });
+
+  await render(<LoginScreen />);
+  await fireEvent.changeText(screen.getByLabelText('E-mail'), mock.credentials.email);
+  await fireEvent.changeText(screen.getByLabelText('Senha'), mock.credentials.password);
+  await submit();
+
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/produtos/[productId]',
+    params: { productId },
+  }));
 });
