@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import PriceHistoryScreen from '@/app/produtos/[productId]/historico';
 import { priceWatchApi } from '@/api/app-client';
 import { createApiAdapter } from '@/api/adapter';
@@ -15,7 +15,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/api/app-client', () => ({ priceWatchApi: { call: jest.fn() } }));
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => jest.resetAllMocks());
 
 test('adapter HTTP consulta cada período e mantém oferta, loja e datas do contrato', async () => {
   const mock = createMockApi();
@@ -66,7 +66,7 @@ test('tela troca período, mostra ponto único e estado vazio', async () => {
   await render(<PriceHistoryScreen />);
   expect(await screen.findByText('Uma captura registrada; sem curva de tendência.')).toBeOnTheScreen();
   expect(screen.getByText(`Oferta ${snapshot.offerId}`)).toBeOnTheScreen();
-  fireEvent.press(screen.getByRole('button', { name: '60 dias' }));
+  await fireEvent.press(screen.getByRole('button', { name: '60 dias' }));
   expect(await screen.findByText('Nenhuma captura encontrada nos últimos 60 dias.')).toBeOnTheScreen();
   expect(screen.queryByText('Uma captura registrada; sem curva de tendência.')).toBeNull();
   expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledWith('listPriceHistory', expect.objectContaining({ query: expect.objectContaining({ days: 60 }) }));
@@ -92,6 +92,58 @@ test('falha HTTP fica visível e permite nova consulta', async () => {
   jest.mocked(priceWatchApi!.call).mockRejectedValue(new Error('offline'));
   await render(<PriceHistoryScreen />);
   expect(await screen.findByText('Falha ao consultar o histórico.')).toBeOnTheScreen();
-  fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledTimes(2));
+});
+
+test.each(['sucesso', 'erro'])('período atual permanece visível após resposta antiga com %s', async outcome => {
+  const snapshot = createFixtures().snapshots[0];
+  let resolveOld!: (value: unknown) => void;
+  let rejectOld!: (error: Error) => void;
+  const old = new Promise((resolve, reject) => { resolveOld = resolve; rejectOld = reject; });
+  jest.mocked(priceWatchApi!.call)
+    .mockImplementationOnce(() => old as never)
+    .mockResolvedValueOnce({ data: [], meta: { page: 1, pageSize: 20, total: 0 } } as never);
+  await render(<PriceHistoryScreen />);
+  expect(screen.getByLabelText('Carregando histórico')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: '90 dias' }));
+  await screen.findByText('Nenhuma captura encontrada nos últimos 90 dias.');
+  await act(async () => {
+    if (outcome === 'erro') rejectOld(new Error('resposta atrasada'));
+    else resolveOld({ data: [snapshot], meta: { page: 1, pageSize: 20, total: 1 } });
+    await old.catch(() => undefined);
+  });
+  expect(screen.getByText('Nenhuma captura encontrada nos últimos 90 dias.')).toBeOnTheScreen();
+  expect(screen.queryByText('Falha ao consultar o histórico.')).toBeNull();
+  expect(screen.queryByLabelText(/Gráfico com/)).toBeNull();
+  expect(screen.getByRole('button', { name: '90 dias selecionado' })).toBeOnTheScreen();
+});
+
+test.each([0, 1])('tela com adapter HTTP apresenta %i captura sem inventar histórico', async count => {
+  const snapshot = createFixtures().snapshots[0];
+  const requests: string[] = [];
+  const api = createApiAdapter(createSessionClient({
+    baseUrl: 'https://mock.example.invalid/api/v1',
+    transport: async url => {
+      requests.push(url);
+      return new Response(JSON.stringify({ data: count ? [snapshot] : [], meta: { page: 1, pageSize: 20, total: count } }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    },
+  }));
+  jest.mocked(priceWatchApi!.call).mockImplementation(api.call);
+  await render(<PriceHistoryScreen />);
+  if (count) {
+    expect(await screen.findByLabelText('Gráfico com 1 captura')).toBeOnTheScreen();
+    expect(screen.getByText('Uma captura registrada; sem curva de tendência.')).toBeOnTheScreen();
+    expect(screen.getByText(new Date(snapshot.observation.observedAt).toLocaleDateString('pt-BR'))).toBeOnTheScreen();
+    expect(screen.getByText(`Loja: ${snapshot.seller.name} · Origem: ${snapshot.source.name}`)).toBeOnTheScreen();
+  } else {
+    expect(await screen.findByText('Nenhuma captura encontrada nos últimos 30 dias.')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/Gráfico com/)).toBeNull();
+  }
+  expect(requests).toHaveLength(1);
+  const request = new URL(requests[0]);
+  expect(request.pathname).toBe(`/api/v1/products/${mockProductId}/price-history`);
+  expect(Object.fromEntries(request.searchParams)).toMatchObject({ days: '30', page: '1' });
 });
