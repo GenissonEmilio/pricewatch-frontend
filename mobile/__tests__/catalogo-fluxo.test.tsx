@@ -67,6 +67,7 @@ test('categoria e faixa combinadas reiniciam a lista; limpar restaura a primeira
   await fireEvent.press(screen.getByRole('button', { name: 'Carregar mais' }));
   await screen.findByText(products[3].name);
   await fireEvent.press(screen.getByRole('button', { name: categories[0].name }));
+  expect(screen.getByRole('button', { name: categories[0].name, selected: true })).toBeOnTheScreen();
   await screen.findByText(products[0].name);
   expect(screen.queryByText(products[3].name)).toBeNull();
   await fireEvent.changeText(screen.getByLabelText('Preço mínimo (R$)'), '2400,00');
@@ -77,6 +78,7 @@ test('categoria e faixa combinadas reiniciam a lista; limpar restaura a primeira
   const filtered = requests.filter(url => url.pathname.endsWith('/products')).at(-1)!;
   expect(Object.fromEntries(filtered.searchParams)).toMatchObject({ page: '1', categoryId: products[0].categoryId, minPriceCents: '240000', maxPriceCents: '250000' });
   await fireEvent.press(screen.getByRole('button', { name: 'Limpar filtros' }));
+  expect(screen.getByRole('button', { name: 'Todas as categorias', selected: true })).toBeOnTheScreen();
   await screen.findByText(products[0].name);
   expect(screen.getByRole('button', { name: 'Carregar mais' })).toBeOnTheScreen();
   const cleared = requests.filter(url => url.pathname.endsWith('/products')).at(-1)!;

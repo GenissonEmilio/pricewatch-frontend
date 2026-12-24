@@ -2,7 +2,7 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { useEffect, type PropsWithChildren } from 'react';
+import { useEffect, type ReactElement } from 'react';
 
 import { apiClient, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import type { ReadNotificationEnvelope } from '@/api/contract.generated';
@@ -22,8 +22,10 @@ jest.mock('@/features/notificacoes/notificacoes', () => ({
   loadNotificationPage: jest.fn(),
 }));
 
+const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({
-  Link: ({ children }: PropsWithChildren) => children,
+  Link: ({ children, href }: { children: ReactElement; href: unknown }) =>
+    require('react').cloneElement(children, { onPress: () => mockNavigate(href) }),
   Redirect: () => null,
   Stack: { Screen: () => null },
   router: { replace: jest.fn() },
@@ -58,6 +60,7 @@ function notificationPage(read: string | null = null): NotificationPage {
 }
 
 beforeEach(() => {
+  mockNavigate.mockClear();
   mockFocused = true;
   call.mockReset();
   load.mockReset();
@@ -66,6 +69,15 @@ beforeEach(() => {
   getSession.mockReturnValue({ accessToken: 'acesso-ficticio', refreshToken: 'refresh-ficticio' });
   jest.mocked(router.replace).mockClear();
   jest.mocked(simulateNextApiFailure).mockClear();
+});
+
+test('abre a variante indicada pela notificação usando somente productId', async () => {
+  load.mockResolvedValueOnce(notificationPage());
+  await render(<NotificacoesScreen />);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Ver produto da notificação' }));
+  expect(mockNavigate).toHaveBeenCalledWith({
+    pathname: '/produtos/[productId]', params: { productId: event.productId },
+  });
 });
 
 test('marca como lida após confirmação e mantém um cartão ao voltar à aba', async () => {

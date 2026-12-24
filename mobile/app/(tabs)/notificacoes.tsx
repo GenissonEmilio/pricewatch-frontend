@@ -163,6 +163,9 @@ export default function NotificacoesScreen() {
                 <Text style={styles.text}>
                   Data do evento: {eventDate.format(new Date(notification.createdAt))}
                 </Text>
+                <Link href={{ pathname: '/produtos/[productId]', params: { productId: notification.productId } }} asChild>
+                  <AppButton label="Ver produto da notificação" variant="secondary" />
+                </Link>
                 {!notification.readAt && (
                   <AppButton
                     label="Marcar como lida"

@@ -66,8 +66,11 @@ test('tela troca período, mostra ponto único e estado vazio', async () => {
   await render(<PriceHistoryScreen />);
   expect(await screen.findByText('Uma captura registrada; sem curva de tendência.')).toBeOnTheScreen();
   expect(screen.getByText(`Oferta ${snapshot.offerId}`)).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: '30 dias selecionado', selected: true })).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: '60 dias' }));
   expect(await screen.findByText('Nenhuma captura encontrada nos últimos 60 dias.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: '60 dias selecionado', selected: true })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: '30 dias', selected: false })).toBeOnTheScreen();
   expect(screen.queryByText('Uma captura registrada; sem curva de tendência.')).toBeNull();
   expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledWith('listPriceHistory', expect.objectContaining({ query: expect.objectContaining({ days: 60 }) }));
 });

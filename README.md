@@ -9,6 +9,7 @@ Frontend pode implementar e concluir suas tarefas sem aguardar o backend. O [con
 - [Backlog e dependências internas](docs/BACKLOG.md).
 - [Regras de trabalho paralelo](docs/DESENVOLVIMENTO_PARALELO.md).
 - [Checklist da versão integrada](docs/VALIDACAO_RELEASE.md).
+- [Revisão FE-022: evidências e pendências Android](docs/FE-022.md).
 - [Guia da equipe](https://github.com/GenissonEmilio/pricewatch-backend/blob/main/docs/GUIA_IMPLEMENTACAO.md) e [escopo](https://github.com/GenissonEmilio/pricewatch-backend/blob/main/docs/ESCOPO.md).
 - [Como contribuir](CONTRIBUTING.md).
 

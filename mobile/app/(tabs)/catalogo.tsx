@@ -63,7 +63,7 @@ export default function CatalogoScreen() {
     keyExtractor={product => product.id}
     contentContainerStyle={styles.container}
     ListHeaderComponent={<View style={styles.section}>
-      <Text style={styles.title}>Catálogo</Text>
+      <Text accessibilityRole="header" style={styles.title}>Catálogo</Text>
       {isMockApi && <Text>Dados simulados de desenvolvimento</Text>}
       <Text>Preços de capturas periódicas; a atualização consulta os dados disponíveis, sem coleta instantânea.</Text>
       <AppButton label="Atualizar catálogo" variant="secondary" onPress={catalog.refresh} />
@@ -73,8 +73,8 @@ export default function CatalogoScreen() {
       {priceError && <Text accessibilityRole="alert">{priceError}</Text>}
       <AppButton label="Limpar filtros" variant="secondary" onPress={() => { setSearch(''); setQuery(''); setCategory(undefined); setMinimum(''); setMaximum(''); }} />
       <Text accessibilityRole="header">Categoria</Text>
-      <AppButton label="Todas as categorias" variant={categoryId ? 'secondary' : 'primary'} onPress={() => setCategory(undefined)} />
-      {categories.map(category => <AppButton key={category.id} label={category.name} variant={categoryId === category.id ? 'primary' : 'secondary'} onPress={() => setCategory(category.id)} />)}
+      <AppButton label="Todas as categorias" accessibilityState={{ selected: !categoryId }} variant={categoryId ? 'secondary' : 'primary'} onPress={() => setCategory(undefined)} />
+      {categories.map(category => <AppButton key={category.id} label={category.name} accessibilityState={{ selected: categoryId === category.id }} variant={categoryId === category.id ? 'primary' : 'secondary'} onPress={() => setCategory(category.id)} />)}
       {categoryError && <ScreenState kind="error" title="Falha ao carregar categorias" onRetry={() => retryCategories(value => value + 1)} />}
     </View>}
     renderItem={({ item }) => <View style={styles.section}>
