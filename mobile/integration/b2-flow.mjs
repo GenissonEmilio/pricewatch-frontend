@@ -8,7 +8,7 @@ import { load } from 'js-yaml';
 
 import { createApiAdapter } from '../api/adapter.ts';
 import { createSessionClient } from '../api/session-client.ts';
-import { mockCredentials, mockId } from '../mocks/fixtures.ts';
+import { mockId } from '../mocks/fixtures.ts';
 import { createMockApi } from '../mocks/transport.ts';
 
 process.env.NODE_ENV = 'test';
@@ -22,23 +22,14 @@ async function startMockHttp(t) {
 
   const server = createServer(async (request, response) => {
     try {
-      const chunks = [];
-      for await (const chunk of request) chunks.push(chunk);
-      const body = chunks.length ? Buffer.concat(chunks).toString('utf8') : undefined;
       const url = new URL(request.url, 'http://127.0.0.1');
-      const headers = new Headers(request.headers);
-      const result = await mock.transport(url.href, { method: request.method, headers, body });
-
-      exchanges.push({
+      const result = await mock.transport(url.href, {
         method: request.method,
-        path: url.pathname + url.search,
-        status: result.status,
-        body: body === undefined ? undefined : JSON.parse(body),
-        authenticated: headers.has('Authorization'),
+        headers: new Headers(request.headers),
       });
-
+      exchanges.push({ method: request.method, url, status: result.status });
       response.writeHead(result.status, Object.fromEntries(result.headers));
-      response.end(result.status === 204 ? undefined : Buffer.from(await result.arrayBuffer()));
+      response.end(Buffer.from(await result.arrayBuffer()));
     } catch {
       response.destroy();
     }
@@ -55,35 +46,84 @@ async function startMockHttp(t) {
   const listening = once(server, 'listening');
   server.listen(0, '127.0.0.1');
   await listening;
-  const { port } = server.address();
-  const baseUrl = `http://127.0.0.1:${port}/api/v1`;
-  const client = createSessionClient({ baseUrl });
 
-  return { api: createApiAdapter(client), client, baseUrl, exchanges, mock };
+  const { port } = server.address();
+  const client = createSessionClient({ baseUrl: `http://127.0.0.1:${port}/api/v1` });
+
+  function assertGet(path, params = {}, status = 200) {
+    const exchange = exchanges.at(-1);
+    assert.equal(exchange.method, 'GET');
+    assert.equal(exchange.url.pathname, `/api/v1${path}`);
+    assert.equal(exchange.status, status);
+    assert.deepEqual(
+      [...exchange.url.searchParams].sort(),
+      Object.entries(params).map(([name, value]) => [name, String(value)]).sort(),
+    );
+  }
+
+  return { api: createApiAdapter(client), assertGet, mock };
 }
 
 test('B2: filtros, paginação, variante, ofertas e histórico pelo HTTP local', async (t) => {
-  const { api, mock, exchanges } = await startMockHttp(t);
-  const query = { q: 'Telefone', minPriceCents: 1, maxPriceCents: 300000, page: 1, pageSize: 1 };
+  const { api, assertGet, mock } = await startMockHttp(t);
+  const expectedProduct = examples.Product.value.data;
+  const expectedOffer = examples.OfferList.value.data[0];
+  const otherVariantId = mockId('a', 2);
+  const query = {
+    q: 'Telefone',
+    categoryId: expectedProduct.categoryId,
+    minPriceCents: 180000,
+    maxPriceCents: 260000,
+    page: 1,
+    pageSize: 1,
+  };
+
   const first = await api.call('listProducts', { query });
-  const second = await api.call('listProducts', { query: { ...query, page: 2 } });
-  assert.notEqual(first.data[0].id, second.data[0].id);
-  const id = first.data[0].id;
+  assertGet('/products', query);
+  assert.deepEqual(first.data, [expectedProduct]);
+  assert.deepEqual(first.meta, { page: 1, pageSize: 1, total: 2 });
+
+  const nextPage = { ...query, page: 2 };
+  const second = await api.call('listProducts', { query: nextPage });
+  assertGet('/products', nextPage);
+  assert.deepEqual(second.data.map(({ id }) => id), [otherVariantId]);
+  assert.deepEqual(second.meta, { page: 2, pageSize: 1, total: 2 });
+
+  const lowerCeiling = { ...query, maxPriceCents: 200000 };
+  const filtered = await api.call('listProducts', { query: lowerCeiling });
+  assertGet('/products', lowerCeiling);
+  assert.deepEqual(filtered.data.map(({ id }) => id), [expectedProduct.id]);
+  assert.equal(filtered.meta.total, 1);
+
+  const id = expectedProduct.id;
   const product = await api.call('getProduct', { path: { id } });
-  assert.equal(product.data.id, id);
+  assertGet(`/products/${id}`);
+  assert.deepEqual(product.data, expectedProduct);
+
   const offers = await api.call('listProductOffers', { path: { id } });
-  assert.ok(offers.data.every(offer => offer.productId === id));
-  for (const offer of offers.data) {
-    assert.ok(offer.seller.id && offer.source.code && offer.latest.fetchedAt && offer.validUntil);
-  }
-  const history = await api.call('listPriceHistory', { path: { id }, query: { days: 90 } });
-  assert.ok(history.data.every(snapshot => offers.data.some(offer => offer.id === snapshot.offerId)));
-  assert.ok(history.data.every(snapshot => Number.isFinite(Date.parse(snapshot.observation.observedAt))));
-  assert.ok(exchanges.some(item => item.path.includes('minPriceCents=1') && item.path.includes('pageSize=1')));
+  assertGet(`/products/${id}/offers`);
+  assert.deepEqual(offers.data.find((offer) => offer.id === expectedOffer.id), expectedOffer);
+  assert.ok(offers.data.every((offer) => offer.productId === id));
+
+  const historyQuery = { offerId: expectedOffer.id, days: 30 };
+  const history = await api.call('listPriceHistory', { path: { id }, query: historyQuery });
+  assertGet(`/products/${id}/price-history`, historyQuery);
+  assert.ok(history.data.length > 0, 'O histórico da oferta deve conter uma captura.');
+  assert.ok(history.data.every((snapshot) => snapshot.offerId === expectedOffer.id));
+  assert.deepEqual(history.data[0], {
+    ...examples.Snapshot.value.data,
+    id: mockId('a', 100),
+  });
+
   mock.failNext({ kind: 'http', status: 404 });
   await assert.rejects(api.call('getProduct', { path: { id } }), { status: 404 });
-  assert.equal((await api.call('getProduct', { path: { id } })).data.id, id);
+  assertGet(`/products/${id}`, {}, 404);
+  assert.deepEqual(await api.call('getProduct', { path: { id } }), product);
+  assertGet(`/products/${id}`);
+
   mock.reset('expired');
   assert.equal((await api.call('getProduct', { path: { id } })).data.lowestEligiblePrice, null);
-  assert.ok((await api.call('listProductOffers', { path: { id } })).data.every(offer => offer.freshness === 'expired'));
+  const expired = await api.call('listProductOffers', { path: { id } });
+  assert.ok(expired.data.length > 0);
+  assert.ok(expired.data.every((offer) => offer.freshness === 'expired' && !offer.eligible));
 });
