@@ -20,7 +20,7 @@ export function AppField({ label, error, hint, editable = true, style, ...props 
       placeholderTextColor={uiColors.muted}
       style={[styles.input, error && styles.inputError, !editable && styles.readOnly, style]}
     />
-    {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
   </View>;
 }
 

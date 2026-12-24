@@ -47,7 +47,7 @@ export function AlertEditor({ mode, id }: { mode: Mode; id: unknown }) {
   return (
     <>
       <Stack.Screen options={{ title }} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {isMockApi && <Text>Modo simulado</Text>}
         {mode === 'create' && <AppButton label="Voltar à tela anterior" variant="secondary" onPress={() => {
           if (router.canGoBack()) router.back();

@@ -8,7 +8,7 @@ import {
   selectCurrentOffer,
   selectLastCapture,
 } from '@/features/monitoramento/monitoramento';
-import { mockId, type MockScenario } from '@/mocks/fixtures';
+import { createFixtures, mockId, type MockScenario } from '@/mocks/fixtures';
 import { createMockApi } from '@/mocks/transport';
 
 async function setup(scenario: MockScenario = 'default') {
@@ -105,4 +105,53 @@ test('diferencia lista vazia de falha e permite recuperar a consulta', async () 
   expect(home.active).toEqual({ items: [], total: 0 });
   expect(home.paused).toEqual({ items: [], total: 0 });
   expect(home.products.size).toBe(0);
+});
+
+test('41 alertas percorrem três páginas e consultam no máximo quatro produtos simultaneamente', async () => {
+  const fixture = createFixtures();
+  const alerts = Array.from({ length: 41 }, (_, index) => ({
+    ...fixture.alerts[0], id: mockId('c', index + 100), productId: mockId('a', index + 100), status: 'active',
+  }));
+  const requests: URL[] = [];
+  let inFlight = 0;
+  let maximum = 0;
+  const client = createSessionClient({
+    baseUrl: 'https://mock.example.invalid/api/v1',
+    transport: async raw => {
+      const url = new URL(raw);
+      requests.push(url);
+      inFlight += 1;
+      maximum = Math.max(maximum, inFlight);
+      try {
+        await new Promise(resolve => setTimeout(resolve, 2));
+        let body;
+        if (url.pathname.endsWith('/alerts')) {
+          const page = Number(url.searchParams.get('page'));
+          const pageSize = Number(url.searchParams.get('pageSize'));
+          const items = url.searchParams.get('status') === 'active' ? alerts : [];
+          body = { data: items.slice((page - 1) * pageSize, page * pageSize), meta: { page, pageSize, total: items.length } };
+        } else {
+          const id = url.pathname.split('/')[3];
+          const offerId = mockId('b', Number(id.split('-').at(-1)));
+          body = url.pathname.endsWith('/offers')
+            ? { data: [{ ...fixture.offers[0], id: offerId, productId: id }], meta: { page: 1, pageSize: 20, total: 1 } }
+            : { data: { ...fixture.products[0], id, lowestEligiblePrice: { ...fixture.products[0].lowestEligiblePrice!, offerId } } };
+        }
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      } finally {
+        inFlight -= 1;
+      }
+    },
+  });
+  await client.setSession(fixture.session);
+  const result = await loadMonitoring(createApiAdapter(client), new AbortController().signal);
+  expect(result.active.items).toHaveLength(41);
+  expect(result.paused.items).toHaveLength(0);
+  expect(result.products.size).toBe(41);
+  expect(maximum).toBe(4);
+  expect(requests).toHaveLength(86); // 4 páginas de alertas + detalhe/ofertas de 41 produtos.
+  expect(requests.filter(url => url.searchParams.get('status') === 'active')
+    .map(url => url.searchParams.get('page'))).toEqual(['1', '2', '3']);
+  expect(requests.filter(url => url.searchParams.has('pageSize'))
+    .every(url => url.searchParams.get('pageSize') === '20')).toBe(true);
 });

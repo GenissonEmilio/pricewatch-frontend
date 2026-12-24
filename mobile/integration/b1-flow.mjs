@@ -223,3 +223,41 @@ test('B1: a queda simulada segue o contrato e a leitura sobrevive a um novo logi
   assert.equal((await reopened.call('listNotifications', { query: { read: false } })).meta.total, 0);
   assert.equal(exchanges.at(-1).path, '/api/v1/notifications?read=false');
 });
+
+test('FE-022: produto, histórico, alerta e notificação preservam a mesma captura por HTTP', async (t) => {
+  const { api, exchanges, mock } = await startMockHttp(t);
+  const started = performance.now();
+  await api.login(mockCredentials);
+  const { data: events } = await api.call('listNotifications', { query: { page: 1, pageSize: 20 } });
+  assert.equal(events.length, 1);
+  const event = events[0]; // Evento pré-carregado do contrato; não simula o avaliador do backend.
+  const { data: product } = await api.call('getProduct', { path: { id: event.productId } });
+  const { data: alert } = await api.call('getAlert', { path: { id: event.alertId } });
+  const { data: offers } = await api.call('listProductOffers', { path: { id: product.id } });
+  const offer = offers.find(item => item.id === event.offerId);
+  assert.ok(offer);
+  assert.equal(offer.productId, product.id);
+  assert.equal(alert.productId, product.id);
+  assert.equal(alert.targetPriceCents, event.targetPriceCents);
+  const { data: history } = await api.call('listPriceHistory', {
+    path: { id: product.id }, query: { offerId: offer.id, days: 90, page: 1, pageSize: 50 },
+  });
+  const capture = history.find(item => item.observation.observedAt === event.observedAt);
+  assert.ok(capture);
+  assert.equal(capture.offerId, event.offerId);
+  assert.equal(capture.observation.priceCents, event.priceCents);
+  assert.equal(capture.observation.currency, event.currency);
+  assert.equal(capture.seller.id, offer.seller.id);
+  assert.equal(capture.source.id, offer.source.id);
+  assert.ok(event.priceCents <= alert.targetPriceCents);
+
+  mock.failNext({ kind: 'http', status: 404 });
+  await assert.rejects(api.call('markNotificationRead', { path: { id: event.id } }), { status: 404 });
+  assert.equal((await api.call('listNotifications', { query: { read: false } })).data[0].id, event.id);
+  const { data: read } = await api.call('markNotificationRead', { path: { id: event.id } });
+  assert.ok(read.readAt);
+  assert.equal(read.productId, product.id);
+  assert.equal((await api.call('listNotifications', { query: { read: false } })).meta.total, 0);
+  assert.equal(exchanges.length, 10, 'O fluxo controlado não deve fazer consultas extras.');
+  t.diagnostic(`FE-022: ${exchanges.length} requisições, ${events.length} notificação, ${history.length} capturas, ${Math.round(performance.now() - started)} ms no HTTP local.`);
+});

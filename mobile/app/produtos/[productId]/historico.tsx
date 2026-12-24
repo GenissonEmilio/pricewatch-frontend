@@ -1,10 +1,11 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { priceWatchApi } from '@/api/app-client';
 import { HttpError } from '@/api/client';
 import type { Snapshot } from '@/api/contract.generated';
 import { Text } from '@/components/Themed';
+import { AppButton } from '@/components/ui';
 import { formatMoney } from '@/features/produto/ofertas';
 import { HistoryChart } from '@/features/produto/HistoryChart';
 import { groupHistory, loadPriceHistory, type HistoryDays } from '@/features/produto/historico';
@@ -38,8 +39,9 @@ export default function PriceHistoryScreen() {
   return <ScrollView contentContainerStyle={styles.container}>
     <Text accessibilityRole="header" style={styles.heading}>Histórico de preços</Text>
     <Text>Histórico de capturas periódicas. Atualizar consulta os dados disponíveis; não solicita nova captura em tempo real.</Text>
-    <View style={styles.periods} accessibilityRole="radiogroup">
-      {periods.map(period => <Button key={period} title={`${period} dias${days === period ? ' selecionado' : ''}`}
+    <View style={styles.periods}>
+      {periods.map(period => <AppButton key={period} label={`${period} dias${days === period ? ' selecionado' : ''}`}
+        accessibilityState={{ selected: days === period }} variant={days === period ? 'primary' : 'secondary'}
         onPress={() => setDays(period)} />)}
     </View>
     {!validId && <Text accessibilityRole="alert">Identificador de produto inválido.</Text>}
@@ -47,7 +49,7 @@ export default function PriceHistoryScreen() {
     {validId && priceWatchApi && !current && <ActivityIndicator accessibilityLabel="Carregando histórico" />}
     {current && 'error' in current && <>
       <Text accessibilityRole="alert">{current.error}</Text>
-      <Button title="Tentar novamente" onPress={() => setAttempt(value => value + 1)} />
+      <AppButton label="Tentar novamente" onPress={() => setAttempt(value => value + 1)} />
     </>}
     {current && 'snapshots' in current && (current.snapshots.length
       ? groupHistory(current.snapshots).map(group => <View key={`${group.offerId}:${group.currency}`} style={styles.group}>
@@ -63,7 +65,7 @@ export default function PriceHistoryScreen() {
         </View>)}
       </View>)
       : <Text>Nenhuma captura encontrada nos últimos {days} dias.</Text>)}
-    {current && 'snapshots' in current && <Button title="Atualizar histórico" onPress={() => setAttempt(value => value + 1)} />}
+    {current && 'snapshots' in current && <AppButton label="Atualizar histórico" onPress={() => setAttempt(value => value + 1)} />}
     <Link href={{ pathname: '/produtos/[productId]', params: { productId } }} style={styles.link}>Voltar ao produto</Link>
   </ScrollView>;
 }
