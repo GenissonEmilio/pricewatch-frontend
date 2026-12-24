@@ -21,8 +21,20 @@ export async function getPushRegistration(): Promise<PushDeviceRegistration> {
     throw new PushSetupError('Configure o ID do projeto Expo antes de cadastrar o aparelho.');
   }
 
-  const notifications = await import('expo-notifications');
-  if (platform === 'android') {
+  const notifications = await requireNotificationPermission();
+
+  try {
+    const { data } = await notifications.getExpoPushTokenAsync({ projectId });
+    return { expoPushToken: data, platform };
+  } catch {
+    throw new PushSetupError('Falha ao obter o token do Expo. Confira a conexão e a configuração de push deste build.');
+  }
+}
+
+async function requireNotificationPermission() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const notifications = require('expo-notifications') as typeof import('expo-notifications');
+  if (Platform.OS === 'android') {
     await notifications.setNotificationChannelAsync('price-alerts', {
       name: 'Alertas de preço',
       importance: notifications.AndroidImportance.HIGH,
@@ -30,7 +42,7 @@ export async function getPushRegistration(): Promise<PushDeviceRegistration> {
   }
 
   function canReceive(settings: Awaited<ReturnType<typeof notifications.getPermissionsAsync>>) {
-    return settings.granted || settings.ios?.status === notifications.IosAuthorizationStatus.PROVISIONAL;
+    return settings.granted || (Platform.OS === 'ios' && settings.ios?.status === notifications.IosAuthorizationStatus.PROVISIONAL);
   }
 
   let permission = await notifications.getPermissionsAsync();
@@ -41,10 +53,40 @@ export async function getPushRegistration(): Promise<PushDeviceRegistration> {
     throw new PushSetupError('Autorize as notificações nos ajustes do celular e tente novamente.');
   }
 
-  try {
-    const { data } = await notifications.getExpoPushTokenAsync({ projectId });
-    return { expoPushToken: data, platform };
-  } catch {
-    throw new PushSetupError('Falha ao obter o token do Expo. Confira a conexão e a configuração de push deste build.');
+  return notifications;
+}
+
+export async function getLocalTestRegistration(): Promise<PushDeviceRegistration> {
+  await requireNotificationPermission();
+  return {
+    expoPushToken: 'ExpoPushToken[token-ficticio-fe024]',
+    platform: Platform.OS === 'ios' ? 'ios' : 'android',
+  };
+}
+
+let lastLocalNotificationId = 0;
+
+export async function scheduleLocalPushTest(scenario: 'valid' | 'invalid' | 'duplicate') {
+  const notifications = await requireNotificationPermission();
+  const productId = scenario === 'invalid' ? 'produto-invalido'
+    : 'a0000000-0000-4000-8000-000000000002';
+  // Cada disparo tem seu próprio ID. As duas cópias do mesmo disparo compartilham esse ID.
+  lastLocalNotificationId = Math.max(Date.now(), lastLocalNotificationId + 1);
+  const suffix = lastLocalNotificationId.toString(16).padStart(12, '0');
+  const notificationId = `f0000000-0000-4000-8000-${suffix}`;
+
+  for (const seconds of scenario === 'duplicate' ? [3, 8] : [3]) {
+    await notifications.scheduleNotificationAsync({
+      content: {
+        title: 'PriceWatch · notificação local',
+        body: scenario === 'duplicate' ? 'Cópia da mesma mensagem de teste.' : 'Evento simulado de preço.',
+        data: { productId, notificationId, type: 'price_target_reached' },
+      },
+      trigger: {
+        type: notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds,
+        channelId: 'price-alerts',
+      },
+    });
   }
 }

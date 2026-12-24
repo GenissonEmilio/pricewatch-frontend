@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
-import { apiClient, isMockApi, priceWatchApi } from '@/api/app-client';
+import { apiClient, priceWatchApi } from '@/api/app-client';
 import { useColorScheme } from '@/components/useColorScheme';
 import { isPushTestEnabled } from '@/features/push/native-push';
 import { PushNotificationNavigation } from '@/features/push/PushNotificationNavigation';
@@ -70,7 +70,7 @@ function RootLayoutNav() {
         </Stack.Protected>
         <Stack.Screen name="produtos/[productId]" options={{ title: 'Produto' }} />
       </Stack>
-      {isPushTestEnabled && !isMockApi && priceWatchApi && <PushNotificationNavigation />}
+      {isPushTestEnabled && priceWatchApi && <PushNotificationNavigation />}
     </ThemeProvider>
   );
 }

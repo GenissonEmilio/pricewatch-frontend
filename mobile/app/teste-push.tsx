@@ -3,15 +3,29 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, ScrollView, StyleSheet, TextInput } from 'react-native';
 
-import { apiClient, isMockApi } from '@/api/app-client';
+import { apiClient, isMockApi, mockApi } from '@/api/app-client';
 import { HttpError, RequestInterruptedError, SessionRequiredError } from '@/api/client';
 import { Text } from '@/components/Themed';
 import { apiConfig } from '@/config/api';
-import { getPushRegistration, isPushTestEnabled, PushSetupError } from '@/features/push/native-push';
+import {
+  getLocalTestRegistration, getPushRegistration, isPushTestEnabled, PushSetupError, scheduleLocalPushTest,
+} from '@/features/push/native-push';
 import { createPushTestSession } from '@/features/push/test-session';
 
-const testSession = isPushTestEnabled && !isMockApi && apiClient && apiConfig.status === 'ready'
-  ? createPushTestSession(apiConfig.baseUrl, apiClient, SecureStore)
+const mockCredentials = mockApi?.credentials;
+let mockSession: string | null = null;
+const mockStorage = {
+  async getItemAsync() { return mockSession; },
+  async setItemAsync(_key: string, value: string) { mockSession = value; },
+  async deleteItemAsync() { mockSession = null; },
+};
+
+const testSession = isPushTestEnabled && apiClient
+  ? isMockApi
+    ? createPushTestSession('mock-push', apiClient, mockStorage)
+    : apiConfig.status === 'ready'
+      ? createPushTestSession(apiConfig.baseUrl, apiClient, SecureStore)
+      : undefined
   : undefined;
 
 function describeError(error: unknown): string {
@@ -34,7 +48,7 @@ export default function PushTestScreen() {
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
       {testSession
         ? <DeviceEnrollment session={testSession} />
-        : <Text accessibilityRole="alert">Configure EXPO_PUBLIC_API_URL e desative o transporte simulado.</Text>}
+        : <Text accessibilityRole="alert">Configure EXPO_PUBLIC_API_URL para testar com a API real.</Text>}
       <Link href="/(tabs)/catalogo" style={styles.link}>Abrir catálogo</Link>
     </ScrollView>
   );
@@ -90,7 +104,8 @@ function DeviceEnrollment({ session }: { session: ReturnType<typeof createPushTe
   return (
     <>
       <Text style={styles.heading}>Notificações de preço</Text>
-      <Text>Use a conta de homologação para vincular este aparelho ao backend.</Text>
+      <Text>{isMockApi ? 'Modo simulado · notificações locais e API simulada.'
+        : 'Use a conta de homologação para vincular este aparelho ao backend.'}</Text>
       {!ready && !restoring && <Button title="Tentar carregar sessão" onPress={() => {
         setRestoring(true);
         setRestoreAttempt((value) => value + 1);
@@ -118,6 +133,11 @@ function DeviceEnrollment({ session }: { session: ReturnType<typeof createPushTe
             style={styles.input}
             value={password}
           />
+          {mockCredentials && <Button
+            title="Usar conta fictícia"
+            disabled={busy}
+            onPress={() => void run(() => session.login(mockCredentials), 'Sessão simulada iniciada.')}
+          />}
           <Button
             title="Entrar"
             disabled={busy || !email.trim() || !password}
@@ -136,8 +156,8 @@ function DeviceEnrollment({ session }: { session: ReturnType<typeof createPushTe
             title={snapshot.deviceId ? 'Conferir vínculo' : 'Ativar notificações'}
             disabled={busy}
             onPress={() => void run(async () => {
-              await session.register(await getPushRegistration());
-            }, 'Aparelho vinculado no backend.')}
+              await session.register(await (isMockApi ? getLocalTestRegistration() : getPushRegistration()));
+            }, isMockApi ? 'Aparelho vinculado no mock.' : 'Aparelho vinculado no backend.')}
           />
           {snapshot.deviceId && (
             <Button
@@ -149,10 +169,26 @@ function DeviceEnrollment({ session }: { session: ReturnType<typeof createPushTe
           <Button
             title="Sair"
             disabled={busy}
-            onPress={() => void run(session.logout, 'Sessão encerrada no backend.')}
+            onPress={() => void run(session.logout, 'Sessão encerrada.')}
           />
         </>
       )}
+      {ready && isMockApi && <>
+        {snapshot.signedIn && <Button
+          title="Testar token inválido"
+          disabled={busy}
+          onPress={() => void run(
+            () => session.register({ expoPushToken: 'invalido', platform: 'android' }),
+            'Token aceito.',
+          )}
+        />}
+        <Button title="Agendar notificação local" disabled={busy}
+          onPress={() => void run(() => scheduleLocalPushTest('valid'), 'Notificação agendada.')} />
+        <Button title="Agendar payload inválido" disabled={busy}
+          onPress={() => void run(() => scheduleLocalPushTest('invalid'), 'Notificação inválida agendada.')} />
+        <Button title="Agendar duas cópias" disabled={busy}
+          onPress={() => void run(() => scheduleLocalPushTest('duplicate'), 'Par de notificações agendado.')} />
+      </>}
       <Text accessibilityLiveRegion="polite">{busy || restoring ? 'Aguarde…' : message}</Text>
     </>
   );

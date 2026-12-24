@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
@@ -6,6 +6,7 @@ import { isMockApi, mockApi, priceWatchApi, simulateNextApiFailure } from '@/api
 import { HttpError, RequestInterruptedError } from '@/api/client';
 import { Text } from '@/components/Themed';
 import { AppButton, AppCard, AppField, uiColors } from '@/components/ui';
+import { isProductId } from '@/features/push/product-id';
 
 function loginError(error: unknown) {
   if (error instanceof HttpError) {
@@ -25,6 +26,7 @@ function loginError(error: unknown) {
 }
 
 export default function LoginScreen() {
+  const { pushProductId } = useLocalSearchParams<{ pushProductId?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState<string>();
@@ -79,7 +81,11 @@ export default function LoginScreen() {
 
       if (controller.signal.aborted) return;
       setPassword('');
-      router.replace('/conta');
+      if (isProductId(pushProductId)) {
+        router.replace({ pathname: '/produtos/[productId]', params: { productId: pushProductId } });
+      } else {
+        router.replace('/conta');
+      }
     } catch (error) {
       if (!controller.signal.aborted) setMessage(loginError(error));
     } finally {
