@@ -41,13 +41,16 @@ test.each([[false, 'mock'], [true, undefined], [true, 'real']] as const)(
   },
 );
 
-test('mock exige seleção explícita e fornece dados sem chamar fetch', async () => {
-  globalThis.fetch = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>().mockRejectedValue(new Error('Não deve acessar a rede'));
-  const app = loadClient(true, 'mock');
-  expect(app.isMockApi).toBe(true);
-  expect(app.mockApi).toBeDefined();
-  await expect(app.priceWatchApi!.call('listProducts')).resolves.toMatchObject({ meta: { total: 4 } });
-  app.simulateNextApiFailure();
-  await expect(app.priceWatchApi!.call('listProducts')).rejects.toThrow('Falha de rede simulada.');
-  expect(globalThis.fetch).not.toHaveBeenCalled();
-});
+test.each([[true, 'mock'], [false, 'internal-mock']] as const)(
+  'o transporte selecionado fornece dados sem chamar fetch (dev=%p, transporte=%p)',
+  async (development, transport) => {
+    globalThis.fetch = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>().mockRejectedValue(new Error('Não deve acessar a rede'));
+    const app = loadClient(development, transport);
+    expect(app.isMockApi).toBe(true);
+    expect(app.mockApi).toBeDefined();
+    await expect(app.priceWatchApi!.call('listProducts')).resolves.toMatchObject({ meta: { total: 4 } });
+    app.simulateNextApiFailure();
+    await expect(app.priceWatchApi!.call('listProducts')).rejects.toThrow('Falha de rede simulada.');
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  },
+);
