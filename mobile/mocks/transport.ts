@@ -28,7 +28,11 @@ const normalize = (value: string) => value.trim().toLowerCase().normalize('NFD')
 
 /** Simulação em memória, sem rede, banco, coletor ou aprovação de integração real. */
 export function createMockApi({ scenario = 'default', latencyMs = 0 }: { scenario?: MockScenario; latencyMs?: number } = {}) {
-  if (process.env.NODE_ENV !== 'test' && !(typeof __DEV__ !== 'undefined' && __DEV__)) {
+  if (
+    process.env.NODE_ENV !== 'test' &&
+    !(typeof __DEV__ !== 'undefined' && __DEV__) &&
+    process.env.EXPO_PUBLIC_API_TRANSPORT !== 'internal-mock'
+  ) {
     throw new Error('Mocks permitidos somente em desenvolvimento ou testes explícitos.');
   }
 

@@ -6,16 +6,17 @@ import { createSessionClient, parseSessionTokens } from './session-client';
 import type { SessionStorage } from './session-client';
 import type { createMockApi } from '../mocks/transport';
 
-export const isMockApi = __DEV__ && process.env.EXPO_PUBLIC_API_TRANSPORT === 'mock';
-
-// O require dentro de __DEV__ permite ao Metro remover os mocks no build de produção.
 let mock: ReturnType<typeof createMockApi> | undefined;
-if (__DEV__ && process.env.EXPO_PUBLIC_API_TRANSPORT === 'mock') {
+if (
+  (__DEV__ && process.env.EXPO_PUBLIC_API_TRANSPORT === 'mock') ||
+  process.env.EXPO_PUBLIC_API_TRANSPORT === 'internal-mock'
+) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { createMockApi: create } = require('../mocks/transport') as typeof import('../mocks/transport');
   mock = create({ latencyMs: 350 });
 }
 export const mockApi = mock;
+export const isMockApi = mockApi !== undefined;
 
 export function simulateNextApiFailure() {
   mockApi?.failNext();

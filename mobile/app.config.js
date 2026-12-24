@@ -4,13 +4,18 @@ module.exports = ({ config }) => {
   const projectId = process.env.EXPO_PROJECT_ID?.trim();
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
 
+  const internalMock = process.env.EXPO_PUBLIC_API_TRANSPORT === 'internal-mock';
+
   return {
     ...config,
+    ...(internalMock && { name: 'PriceWatch Simulado', scheme: 'pricewatch-mock' }),
     ...(owner && { owner }),
     ...(slug && { slug }),
     android: {
       ...config.android,
-      ...(googleServicesFile && { googleServicesFile }),
+      ...(internalMock
+        ? { package: 'com.pricewatch.mobile.mock' }
+        : googleServicesFile && { googleServicesFile }),
     },
     extra: {
       ...config.extra,
