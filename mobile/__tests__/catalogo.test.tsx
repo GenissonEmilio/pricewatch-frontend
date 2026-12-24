@@ -15,6 +15,48 @@ jest.mock('@/api/app-client', () => ({ priceWatchApi: { call: jest.fn() }, isMoc
 const products = createFixtures().products;
 const page = (data: typeof products, current = 1, total = 4) => ({ data, meta: { page: current, pageSize: 2, total } });
 
+beforeEach(() => {
+  jest.mocked(priceWatchApi!.call).mockReset();
+});
+
+test('atualiza o preço da mesma variante ao tocar em Atualizar catálogo', async () => {
+  const mock = createMockApi();
+  const api = createApiAdapter(createSessionClient({
+    baseUrl: 'https://mock.example.invalid/api/v1',
+    transport: mock.transport,
+  }));
+  jest.mocked(priceWatchApi!.call).mockImplementation(api.call);
+
+  const product = products[0];
+  const { offerId, priceCents, currency } = product.lowestEligiblePrice!;
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency });
+  const oldPrice = money.format(priceCents / 100);
+  const newPrice = money.format(123456 / 100);
+
+  await render(<CatalogoScreen />);
+  expect(await screen.findByText(product.name)).toBeOnTheScreen();
+  expect(screen.getByText(oldPrice)).toBeOnTheScreen();
+
+  mock.advanceTime(60_000);
+  mock.observePrice(offerId, 123456);
+  expect(screen.queryByText(newPrice)).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Atualizar catálogo' }));
+
+  expect(await screen.findByText(newPrice)).toBeOnTheScreen();
+  expect(screen.getByText(product.name)).toBeOnTheScreen();
+  expect(screen.queryByText(oldPrice)).toBeNull();
+
+  const history = await api.call('listPriceHistory', {
+    path: { id: product.id },
+    query: { offerId, days: 30 },
+  });
+  expect(history.data[0]).toMatchObject({
+    offerId,
+    observation: { priceCents: 123456, currency, observedAt: '2026-12-05T12:16:00.000Z' },
+  });
+});
+
 test('acumula sem duplicar, preserva a lista na falha e repete a página pendente', async () => {
   const call = jest.fn().mockResolvedValueOnce(page(products.slice(0, 2)))
     .mockRejectedValueOnce(new Error('offline'))

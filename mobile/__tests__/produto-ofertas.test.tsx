@@ -118,6 +118,7 @@ test('falha do modo real fica visível e permite tentar novamente', async () => 
   await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
   await waitFor(() => expect(jest.mocked(priceWatchApi!.call)).toHaveBeenCalledTimes(4));
 });
+
 test('atualização troca preço vencido por captura nova e falha não mostra preço fictício', async () => {
   const expired = createFixtures('expired');
   const fresh = createFixtures();
