@@ -47,7 +47,7 @@ async function until(expression, message) {
   }
   throw new Error(`Não apareceu: ${message}`);
 }
-const textExpression = text => `document.body.innerText.toLowerCase().includes(${JSON.stringify(text.toLowerCase())})`;
+const textExpression = text => `Boolean(document.body?.innerText.toLowerCase().includes(${JSON.stringify(text.toLowerCase())}))`;
 const wait = text => until(textExpression(text), text);
 const control = name => `[...document.querySelectorAll('a,button,[role="button"],[role="tab"]')].find(e => !e.closest('[aria-hidden="true"]') && e.getBoundingClientRect().width > 0 && ((e.getAttribute('aria-label') || e.textContent).trim().toLowerCase() === ${JSON.stringify(name.toLowerCase())} || (e.getAttribute('role') === 'tab' && e.textContent.trim().toLowerCase().endsWith(${JSON.stringify(name.toLowerCase())}))))`;
 async function click(name) {

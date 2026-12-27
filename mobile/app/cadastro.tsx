@@ -126,17 +126,14 @@ export default function CadastroScreen() {
       <AuthLayout
         title={registered ? 'Tudo pronto!' : 'Vamos economizar?'}
         subtitle={registered ? 'O próximo passo é entrar na sua conta.' : 'Crie sua conta para receber avisos de preço.'}
-        question="Já tem conta?"
-        switchLabel="Entrar"
-        onSwitch={() => router.dismissTo('/login')}
+        question={registered ? 'Entrar depois?' : 'Já tem conta?'}
+        switchLabel={registered ? 'Voltar ao Monitoramento' : 'Entrar'}
+        onSwitch={() => router.dismissTo(registered ? '/(tabs)/monitoramento' : '/login')}
       >
         {registered ? (
           <>
             <AppText variant="heading" accessibilityLiveRegion="polite" color={uiColors.success}>Conta criada.</AppText>
-            <AppButton
-              label="Voltar ao Monitoramento"
-              onPress={() => router.dismissTo('/(tabs)/monitoramento')}
-            />
+            <AppButton label="Entrar" onPress={() => router.dismissTo('/login')} />
           </>
         ) : (
           <>

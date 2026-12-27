@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   readOnly: { opacity: 0.6 },
   content: { flex: 1, minWidth: 0, paddingTop: 9, paddingBottom: 5 },
   label: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
-  input: { minHeight: 30, paddingVertical: 2, paddingHorizontal: 0, paddingRight: 12, color: uiColors.text, fontFamily: fonts.semibold, fontSize: 16, outlineWidth: 0 },
+  input: { minHeight: 30, paddingVertical: 2, paddingHorizontal: 0, paddingRight: 12, color: uiColors.text, fontFamily: fonts.semibold, fontSize: 16, outlineColor: 'transparent' },
   toggle: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   help: { paddingHorizontal: 18 },
 });

@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fonts, Icon, uiColors } from '@/components/ui';
+import { AppText, fonts, Icon, uiColors } from '@/components/ui';
 
 type TabIconName = 'home' | 'monitoring' | 'notification';
 
@@ -16,6 +16,11 @@ function tabIcon(name: TabIconName) {
   };
 }
 
+// Com a fonte do aparelho muito grande, o rótulo cresce só até caber na largura da aba.
+function TabLabel({ focused, children }: { focused: boolean; children: string }) {
+  return <AppText style={styles.label} color={focused ? uiColors.accent : uiColors.muted} numberOfLines={1} maxFontSizeMultiplier={1.2}>{children}</AppText>;
+}
+
 export default function TabLayout() {
   const { bottom } = useSafeAreaInsets();
 
@@ -23,11 +28,9 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: uiColors.accent,
-        tabBarInactiveTintColor: uiColors.muted,
         tabBarStyle: [styles.bar, { height: 74 + bottom }],
         tabBarIconStyle: styles.iconArea,
-        tabBarLabelStyle: styles.label,
+        tabBarLabel: TabLabel,
       }}
     >
       <Tabs.Screen name="catalogo" options={{ title: 'Catálogo', tabBarIcon: tabIcon('home') }} />
@@ -42,5 +45,5 @@ const styles = StyleSheet.create({
   iconArea: { width: 64, height: 34 },
   icon: { width: 60, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   focusedIcon: { backgroundColor: uiColors.accentSoft },
-  label: { fontFamily: fonts.bold, fontSize: 12, marginTop: 4 },
+  label: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 18, marginTop: 3 },
 });
