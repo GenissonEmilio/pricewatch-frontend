@@ -50,32 +50,35 @@ export default function ProductScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, product && { backgroundColor: productKind(product.name).color }]}>
-      <View style={styles.back}><BackButton /></View>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {product && <ProductImage name={product.name} imageUrl={product.imageUrl} style={styles.image} />}
-        <View style={styles.sheet}>
-          {!validId && <ScreenState kind="error" title="Identificador de produto inválido." />}
-          {validId && !priceWatchApi && <ScreenState kind="error" title="Configure a API para consultar o produto." />}
-          {validId && priceWatchApi && !current && <ScreenState kind="loading" title="Carregando produto…" />}
-          {current && 'message' in current && <ScreenState kind="error" title={current.message} onRetry={reload} />}
-          {current && 'product' in current && <ProductSummary product={current.product} offers={current.offers} />}
-          {validId && <Link href={{ pathname: '/produtos/[productId]/historico', params: { productId } }} asChild>
-            <ListRow icon="history" title="Ver histórico de preços" subtitle="Últimos 30, 60 ou 90 dias" />
-          </Link>}
-          {current && 'product' in current && <Offers offers={current.offers} bestOfferId={current.product.lowestEligiblePrice?.offerId} />}
-          {product && <>
-            <AppButton label="Atualizar dados" icon="refresh" size="small" variant="secondary" onPress={reload} />
-            <AppText variant="caption" style={styles.note}>
-              Os preços vêm de capturas periódicas. Atualizar busca os dados já capturados.{product.imageUrl ? '' : ' Imagem ilustrativa.'}
-            </AppText>
-          </>}
-        </View>
-      </ScrollView>
-      {product && <SafeAreaView edges={['bottom']} style={styles.footer}>
-        <Link href={{ pathname: '/alertas/novo/[productId]', params: { productId: product.id } }} asChild>
-          <AppButton label="Me avise quando baixar" icon="alert" accessibilityLabel={`Monitorar ${product.name}`} />
-        </Link>
-      </SafeAreaView>}
+      {/* Elementos absolutos ignoram o recuo do SafeAreaView; esta View os mantém abaixo da barra de status. */}
+      <View style={styles.body}>
+        <View style={styles.back}><BackButton /></View>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          {product && <ProductImage name={product.name} imageUrl={product.imageUrl} style={styles.image} />}
+          <View style={styles.sheet}>
+            {!validId && <ScreenState kind="error" title="Identificador de produto inválido." />}
+            {validId && !priceWatchApi && <ScreenState kind="error" title="Configure a API para consultar o produto." />}
+            {validId && priceWatchApi && !current && <ScreenState kind="loading" title="Carregando produto…" />}
+            {current && 'message' in current && <ScreenState kind="error" title={current.message} onRetry={reload} />}
+            {current && 'product' in current && <ProductSummary product={current.product} offers={current.offers} />}
+            {validId && <Link href={{ pathname: '/produtos/[productId]/historico', params: { productId } }} asChild>
+              <ListRow icon="history" title="Ver histórico de preços" subtitle="Últimos 30, 60 ou 90 dias" />
+            </Link>}
+            {current && 'product' in current && <Offers offers={current.offers} bestOfferId={current.product.lowestEligiblePrice?.offerId} />}
+            {product && <>
+              <AppButton label="Atualizar dados" icon="refresh" size="small" variant="secondary" onPress={reload} />
+              <AppText variant="caption" style={styles.note}>
+                Os preços vêm de capturas periódicas. Atualizar busca os dados já capturados.{product.imageUrl ? '' : ' Imagem ilustrativa.'}
+              </AppText>
+            </>}
+          </View>
+        </ScrollView>
+        {product && <SafeAreaView edges={['bottom']} style={styles.footer}>
+          <Link href={{ pathname: '/alertas/novo/[productId]', params: { productId: product.id } }} asChild>
+            <AppButton label="Me avise quando baixar" icon="alert" accessibilityLabel={`Monitorar ${product.name}`} />
+          </Link>
+        </SafeAreaView>}
+      </View>
     </SafeAreaView>
   );
 }
@@ -180,7 +183,8 @@ function Detail({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: uiColors.background },
-  back: { position: 'absolute', zIndex: 1, left: 20, top: 0, paddingTop: 8 },
+  body: { flex: 1 },
+  back: { position: 'absolute', zIndex: 1, left: 20, top: 8 },
   scroll: { flexGrow: 1 },
   image: { height: 290 },
   sheet: { flexGrow: 1, backgroundColor: uiColors.background, borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 20, paddingTop: 26, paddingBottom: 56, gap: 14 },

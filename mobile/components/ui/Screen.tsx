@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from './AppText';
@@ -26,7 +26,9 @@ export function Screen({ title, back = false, actions, children }: ScreenProps) 
       <AppText accessibilityRole="header" variant={back ? 'heading' : 'display'} style={styles.title} maxFontSizeMultiplier={1.4}>{title}</AppText>
       {actions}
     </View>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+    <KeyboardAvoidingView behavior="padding" style={styles.body}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+    </KeyboardAvoidingView>
   </SafeAreaView>;
 }
 
@@ -34,5 +36,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: uiColors.background },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 20, paddingVertical: 8, width: '100%', maxWidth: 680, alignSelf: 'center' },
   title: { flex: 1 },
+  body: { flex: 1 },
   content: { padding: 20, paddingTop: 12, paddingBottom: 36, gap: 16, width: '100%', maxWidth: 680, alignSelf: 'center' },
 });

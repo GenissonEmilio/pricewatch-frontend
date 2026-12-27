@@ -197,7 +197,7 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
             kind="empty"
             illustration="bell"
             title={editing ? 'Alerta atualizado.' : 'Alerta criado.'}
-            message={`Avisaremos quando o preço chegar a R$ ${target}.`}
+            message={`Avisaremos quando o preço chegar a R$\u00a0${target}.`}
           />
           <AppButton
             label="Voltar ao Monitoramento"
@@ -237,17 +237,17 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
               })}
             </View>}
           </AppCard>
+          {message && <AppText accessibilityRole="alert" color={uiColors.danger}>{message}</AppText>}
+          <AppButton
+            label={editing ? 'Salvar alterações' : 'Criar alerta'}
+            icon={editing ? 'success' : 'alert'}
+            loading={saving}
+            onPress={() => void save()}
+          />
           <View style={styles.tip}>
             <Icon name="info" />
             <AppText color={uiColors.accent} style={styles.tipText}>Com o alerta ativo, você será notificado quando uma captura registrar um preço igual ou abaixo do alvo.</AppText>
           </View>
-          {message && <AppText accessibilityRole="alert" color={uiColors.danger}>{message}</AppText>}
-          <AppButton
-            label={editing ? 'Salvar alterações' : 'Criar alerta'}
-            icon="alert"
-            loading={saving}
-            onPress={() => void save()}
-          />
         </>
       )}
     </>
