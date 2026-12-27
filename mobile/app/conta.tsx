@@ -6,8 +6,7 @@ import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/a
 import { SessionRequiredError } from '@/api/client';
 import type { User } from '@/api/contract.generated';
 import { SessionCleanupError } from '@/api/session-client';
-import { Text } from '@/components/Themed';
-import { AppButton, Badge, IconTile, initialsOf, Screen, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, AppText, Icon, ListRow, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
 
 type AccountState =
   | { kind: 'loading' }
@@ -84,46 +83,38 @@ export default function AccountScreen() {
     }
   }
 
-  if (logoutState !== 'idle') {
-    return (
-      <>
-        <Stack.Screen options={{ title: 'Minha conta' }} />
-        <Screen title="Minha conta">
-          {logoutState === 'pending' ? (
-            <ScreenState kind="loading" title="Saindo…" />
-          ) : (
-            <ScreenState
-              kind="error"
-              title="Falha ao apagar os tokens do dispositivo"
-              message="Tente concluir a saída novamente."
-              onRetry={() => void leave()}
-            />
-          )}
-        </Screen>
-      </>
-    );
-  }
+  const leavingAccount = logoutState !== 'idle';
+  if (!leavingAccount && !apiClient?.getSession()) return <Redirect href="/login" />;
 
-  if (!apiClient?.getSession()) return <Redirect href="/login" />;
+  // A estrutura abaixo é a mesma carregando, pronta ou saindo: só os textos mudam.
+  // Trocar os elementos logo após o login quebrava o app no Android.
+  const user = state.kind === 'ready' && !leavingAccount ? state.user : undefined;
+  let status = 'Consultando sua conta…';
+  if (state.kind === 'error') status = 'Conta indisponível';
+  if (leavingAccount) status = 'Saindo…';
 
   return (
     <>
       <Stack.Screen options={{ title: 'Minha conta' }} />
-      <Screen title="Minha conta" back headerContent={state.kind === 'ready' && (
-        <View style={styles.user}>
-          <IconTile initials={initialsOf(state.user.name)} />
-          <View style={styles.userText}>
-            <Text accessibilityRole="header" style={styles.name}>{state.user.name}</Text>
-            <Text style={styles.email}>{state.user.email}</Text>
-          </View>
+      <Screen title="Minha conta" back>
+        <View collapsable={false} style={styles.user}>
+          <View collapsable={false} style={styles.avatar}><Icon name="account" filled size={48} /></View>
+          <AppText variant="title" accessibilityRole="header" style={styles.centered}>{user?.name ?? status}</AppText>
+          <AppText color={uiColors.muted} style={styles.centered}>{user?.email ?? ' '}</AppText>
         </View>
-      )}>
-        {isMockApi && <Badge label="Modo simulado" tone="warning" />}
-
-        {state.kind === 'loading' && (
-          <ScreenState kind="loading" title="Consultando sua conta…" />
+        <ListRow icon="monitoring" title="Meus alertas" disabled={leavingAccount} onPress={() => router.navigate('/(tabs)/monitoramento')} />
+        <ListRow icon="notification" title="Minhas notificações" disabled={leavingAccount} onPress={() => router.navigate('/(tabs)/notificacoes')} />
+        <ListRow icon="refresh" title="Atualizar conta" disabled={leavingAccount} onPress={() => void loadAccount()} />
+        <ListRow icon="logout" title="Sair" danger disabled={leavingAccount} onPress={() => void leave()} />
+        {logoutState === 'cleanup-error' && (
+          <ScreenState
+            kind="error"
+            title="Falha ao apagar os tokens do dispositivo"
+            message="Tente concluir a saída novamente."
+            onRetry={() => void leave()}
+          />
         )}
-        {state.kind === 'error' && (
+        {state.kind === 'error' && !leavingAccount && (
           <ScreenState
             kind="error"
             title="Falha na consulta"
@@ -131,35 +122,10 @@ export default function AccountScreen() {
             onRetry={() => void loadAccount()}
           />
         )}
-        {state.kind === 'ready' && (
-          <>
-            <AppButton
-              label="Meus alertas"
-              icon="monitoring"
-              variant="secondary"
-              onPress={() => router.navigate('/(tabs)/monitoramento')}
-            />
-            <AppButton
-              label="Minhas notificações"
-              icon="notification"
-              variant="secondary"
-              onPress={() => router.navigate('/(tabs)/notificacoes')}
-            />
-            <AppButton
-              label="Atualizar conta"
-              icon="refresh"
-              variant="secondary"
-              onPress={() => void loadAccount()}
-            />
-          </>
-        )}
-        <AppButton label="Sair" icon="logout" variant="dangerLight" onPress={() => void leave()} />
         {isMockApi && (
-          <AppButton
-            label="Simular falha ao sair"
-            variant="secondary"
-            onPress={() => void leave(true)}
-          />
+          <MockTools>
+            <AppButton label="Simular falha ao sair" size="small" variant="ghost" disabled={leavingAccount} onPress={() => void leave(true)} />
+          </MockTools>
         )}
       </Screen>
     </>
@@ -167,8 +133,7 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  user: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  userText: { flex: 1, gap: 2 },
-  name: { color: uiColors.onDark, fontSize: 19, fontWeight: '700' },
-  email: { color: uiColors.mutedOnDark, fontSize: 14 },
+  user: { alignItems: 'center', gap: 4, paddingBottom: 14 },
+  avatar: { width: 96, height: 96, borderRadius: 36, marginBottom: 12, backgroundColor: uiColors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  centered: { textAlign: 'center' },
 });

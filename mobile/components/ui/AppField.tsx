@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
+import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
-import { uiColors } from './theme';
+import { fonts, uiColors } from './theme';
 
 type AppFieldProps = TextInputProps & {
   label: string;
@@ -15,22 +16,25 @@ export function AppField({ label, icon, error, hint, editable = true, secureText
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
 
-  return <View style={styles.wrapper}>
-    <Text style={styles.label}>{label}</Text>
-    <View style={[styles.box, focused && styles.boxFocused, error && styles.boxError, !editable && styles.readOnly]}>
-      {icon && <Icon name={icon} color={focused ? uiColors.accent : uiColors.muted} />}
-      <TextInput
-        {...props}
-        accessibilityLabel={label}
-        accessibilityHint={error || hint}
-        accessibilityState={{ disabled: !editable }}
-        editable={editable}
-        secureTextEntry={secureTextEntry && !visible}
-        onFocus={(event) => { setFocused(true); onFocus?.(event); }}
-        onBlur={(event) => { setFocused(false); onBlur?.(event); }}
-        placeholderTextColor={uiColors.muted}
-        style={[styles.input, style]}
-      />
+  return <View collapsable={false} style={styles.wrapper}>
+    <View collapsable={false} style={[styles.box, focused && styles.boxFocused, error && styles.boxError, !editable && styles.readOnly]}>
+      {icon && <Icon name={icon} color={error ? uiColors.danger : focused ? uiColors.accent : uiColors.muted} size={22} />}
+      <View style={styles.content}>
+        <AppText style={styles.label} color={error ? uiColors.danger : focused ? uiColors.accent : uiColors.muted}>{label}</AppText>
+        <TextInput
+          {...props}
+          accessibilityLabel={label}
+          accessibilityHint={error || hint}
+          accessibilityState={{ disabled: !editable }}
+          editable={editable}
+          secureTextEntry={secureTextEntry && !visible}
+          onFocus={(event) => { setFocused(true); onFocus?.(event); }}
+          onBlur={(event) => { setFocused(false); onBlur?.(event); }}
+          placeholderTextColor={uiColors.muted}
+          selectionColor={uiColors.accent}
+          style={[styles.input, style]}
+        />
+      </View>
       {secureTextEntry && <Pressable
         accessibilityRole="button"
         accessibilityLabel={visible ? `Ocultar ${label.toLowerCase()}` : `Mostrar ${label.toLowerCase()}`}
@@ -40,19 +44,19 @@ export function AppField({ label, icon, error, hint, editable = true, secureText
         <Icon name={visible ? 'hidden' : 'visible'} color={uiColors.muted} size={22} />
       </Pressable>}
     </View>
-    {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    {error ? <AppText variant="caption" accessibilityRole="alert" accessibilityLiveRegion="polite" color={uiColors.danger} style={styles.help}>{error}</AppText> : hint ? <AppText variant="caption" style={styles.help}>{hint}</AppText> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
   wrapper: { gap: 6 },
-  label: { color: uiColors.text, fontSize: 14, fontWeight: '600' },
-  box: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, backgroundColor: uiColors.surface, borderWidth: 1.5, borderColor: uiColors.border, borderRadius: 14 },
+  box: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 18, backgroundColor: uiColors.surface, borderRadius: 20, borderWidth: 2, borderColor: uiColors.line },
   boxFocused: { borderColor: uiColors.accent },
   boxError: { borderColor: uiColors.danger },
-  input: { flex: 1, minWidth: 0, minHeight: 49, paddingVertical: 0, paddingRight: 14, color: uiColors.text, fontSize: 16, outlineWidth: 0 },
-  toggle: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  readOnly: { opacity: 0.7 },
-  hint: { color: uiColors.muted, fontSize: 13 },
-  error: { color: uiColors.danger, fontSize: 13 },
+  readOnly: { opacity: 0.6 },
+  content: { flex: 1, minWidth: 0, paddingTop: 9, paddingBottom: 5 },
+  label: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
+  input: { minHeight: 30, paddingVertical: 2, paddingHorizontal: 0, paddingRight: 12, color: uiColors.text, fontFamily: fonts.semibold, fontSize: 16, outlineWidth: 0 },
+  toggle: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  help: { paddingHorizontal: 18 },
 });

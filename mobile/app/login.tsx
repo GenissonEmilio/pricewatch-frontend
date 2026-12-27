@@ -1,11 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
 
 import { isMockApi, mockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { HttpError, RequestInterruptedError } from '@/api/client';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, AppField, Badge, uiColors } from '@/components/ui';
+import { AppButton, AppField, AppText, MockTools, uiColors } from '@/components/ui';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { isProductId } from '@/features/push/product-id';
 
@@ -81,85 +79,73 @@ export default function LoginScreen() {
       );
 
       if (controller.signal.aborted) return;
-      setPassword('');
+      // Só troca de tela: atualizar o formulário durante a transição quebrava o app no Android.
       if (isProductId(pushProductId)) {
         router.replace({ pathname: '/produtos/[productId]', params: { productId: pushProductId } });
       } else {
         router.replace('/conta');
       }
     } catch (error) {
-      if (!controller.signal.aborted) setMessage(loginError(error));
-    } finally {
       activeRequest.current = undefined;
-      if (!controller.signal.aborted) setLoading(false);
+      if (controller.signal.aborted) return;
+      setMessage(loginError(error));
+      setLoading(false);
     }
   }
 
   return (
     <>
       <Stack.Screen options={{ title: 'Entrar' }} />
-      <AuthLayout active="login" subtitle="Entre para acompanhar seus alertas" onSwitch={() => router.push('/cadastro')}>
-        <AppCard style={styles.form}>
-          {isMockApi && <Badge label="Modo simulado" tone="warning" />}
-
-          <AppField
-            label="E-mail"
-            icon="email"
-            placeholder="nome@exemplo.com"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            value={email}
-            error={emailError}
-            editable={!loading}
-            onChangeText={(value) => {
-              setEmail(value);
-              setEmailError(undefined);
-              setMessage('');
-            }}
-          />
-          <AppField
-            label="Senha"
-            icon="lock"
-            autoComplete="current-password"
-            secureTextEntry
-            value={password}
-            error={passwordError}
-            editable={!loading}
-            onChangeText={(value) => {
-              setPassword(value);
-              setPasswordError(undefined);
-              setMessage('');
-            }}
-          />
-          {message ? (
-            <Text accessibilityLiveRegion="polite" style={styles.message}>{message}</Text>
-          ) : null}
-          <AppButton label="Entrar" loading={loading} onPress={() => void submit()} />
-          {isMockApi && (
-            <AppButton
-              label="Usar conta fictícia"
-              variant="secondary"
-              disabled={loading}
-              onPress={fillMockCredentials}
-            />
-          )}
-          {isMockApi && (
-            <AppButton
-              label="Simular falha de conexão"
-              variant="secondary"
-              disabled={loading}
-              onPress={() => void submit(true)}
-            />
-          )}
-        </AppCard>
+      <AuthLayout
+        title="Bom te ver de novo"
+        subtitle="Entre para acompanhar seus alertas de preço."
+        question="Ainda não tem conta?"
+        switchLabel="Criar conta"
+        onSwitch={() => router.push('/cadastro')}
+      >
+        <AppField
+          label="E-mail"
+          icon="email"
+          placeholder="nome@exemplo.com"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          value={email}
+          error={emailError}
+          editable={!loading}
+          onChangeText={(value) => {
+            setEmail(value);
+            setEmailError(undefined);
+            setMessage('');
+          }}
+        />
+        <AppField
+          label="Senha"
+          placeholder="Sua senha"
+          icon="lock"
+          autoComplete="current-password"
+          secureTextEntry
+          value={password}
+          error={passwordError}
+          editable={!loading}
+          onChangeText={(value) => {
+            setPassword(value);
+            setPasswordError(undefined);
+            setMessage('');
+          }}
+        />
+        {message ? (
+          <AppText accessibilityLiveRegion="polite" color={uiColors.danger}>{message}</AppText>
+        ) : null}
+        <AppButton label="Entrar" loading={loading} onPress={() => void submit()} />
+        {isMockApi && (
+          <MockTools>
+            <AppButton label="Usar conta fictícia" size="small" variant="ghost" disabled={loading} onPress={fillMockCredentials} />
+            <AppButton label="Simular falha de conexão" size="small" variant="ghost" disabled={loading} onPress={() => void submit(true)} />
+          </MockTools>
+        )}
       </AuthLayout>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  form: { gap: 16 },
-  message: { color: uiColors.danger },
-});

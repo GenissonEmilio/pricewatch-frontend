@@ -35,5 +35,5 @@ export default function Root({ children }: { children: ReactNode }) {
 
 const pageBackground = `
 body {
-  background-color: #F5F5F7;
+  background-color: #F5F5FA;
 }`;

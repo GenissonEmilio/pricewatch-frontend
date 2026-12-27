@@ -1,11 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet } from 'react-native';
 
 import { isMockApi, priceWatchApi } from '@/api/app-client';
 import { HttpError } from '@/api/client';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, AppField, Badge, Icon, uiColors } from '@/components/ui';
+import { AppButton, AppField, AppText, MockTools, uiColors } from '@/components/ui';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import {
   validateRegistration,
@@ -125,79 +123,76 @@ export default function CadastroScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Criar conta' }} />
-      <AuthLayout active="cadastro" subtitle="Crie sua conta para monitorar preços" onSwitch={() => router.dismissTo('/login')}>
-        <AppCard style={styles.form}>
-          {isMockApi && <Badge label="Modo simulado" tone="warning" />}
-
-          {registered ? (
-            <>
-              <Icon name="success" color={uiColors.success} size={40} />
-              <Text accessibilityRole="header" style={styles.title}>Conta criada.</Text>
-              <Text>O próximo passo é entrar na sua conta.</Text>
-              <AppButton
-                label="Voltar ao Monitoramento"
-                onPress={() => router.dismissTo('/(tabs)/monitoramento')}
-              />
-            </>
-          ) : (
-            <>
-              <AppField
-                label="Nome"
-                icon="account"
-                autoComplete="name"
-                value={fields.name}
-                error={errors.name}
-                editable={!loading}
-                onChangeText={(value) => change('name', value)}
-              />
-              <AppField
-                label="E-mail"
-                icon="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                value={fields.email}
-                error={errors.email}
-                editable={!loading}
-                onChangeText={(value) => change('email', value)}
-              />
-              <AppField
-                label="Senha"
-                icon="lock"
-                autoComplete="new-password"
-                secureTextEntry
-                value={fields.password}
-                error={errors.password}
-                hint="Use de 12 a 128 caracteres."
-                editable={!loading}
-                onChangeText={(value) => change('password', value)}
-              />
-              <AppField
-                label="Confirme a senha"
-                icon="lock"
-                secureTextEntry
-                value={fields.confirmation}
-                error={errors.confirmation}
-                editable={!loading}
-                onChangeText={(value) => change('confirmation', value)}
-              />
-              {message ? (
-                <Text accessibilityLiveRegion="polite" style={styles.message}>
-                  {message}
-                </Text>
-              ) : null}
-              <AppButton label="Criar conta" loading={loading} onPress={() => void submit()} />
-            </>
-          )}
-        </AppCard>
+      <AuthLayout
+        title={registered ? 'Tudo pronto!' : 'Vamos economizar?'}
+        subtitle={registered ? 'O próximo passo é entrar na sua conta.' : 'Crie sua conta para receber avisos de preço.'}
+        question="Já tem conta?"
+        switchLabel="Entrar"
+        onSwitch={() => router.dismissTo('/login')}
+      >
+        {registered ? (
+          <>
+            <AppText variant="heading" accessibilityLiveRegion="polite" color={uiColors.success}>Conta criada.</AppText>
+            <AppButton
+              label="Voltar ao Monitoramento"
+              onPress={() => router.dismissTo('/(tabs)/monitoramento')}
+            />
+          </>
+        ) : (
+          <>
+            <AppField
+              label="Nome"
+              placeholder="Seu nome"
+              icon="account"
+              autoComplete="name"
+              value={fields.name}
+              error={errors.name}
+              editable={!loading}
+              onChangeText={(value) => change('name', value)}
+            />
+            <AppField
+              label="E-mail"
+              placeholder="nome@exemplo.com"
+              icon="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              value={fields.email}
+              error={errors.email}
+              editable={!loading}
+              onChangeText={(value) => change('email', value)}
+            />
+            <AppField
+              label="Senha"
+              placeholder="Crie uma senha"
+              icon="lock"
+              autoComplete="new-password"
+              secureTextEntry
+              value={fields.password}
+              error={errors.password}
+              hint="Use de 12 a 128 caracteres."
+              editable={!loading}
+              onChangeText={(value) => change('password', value)}
+            />
+            <AppField
+              label="Confirme a senha"
+              placeholder="Digite de novo"
+              icon="lock"
+              secureTextEntry
+              value={fields.confirmation}
+              error={errors.confirmation}
+              editable={!loading}
+              onChangeText={(value) => change('confirmation', value)}
+            />
+            {message ? (
+              <AppText accessibilityLiveRegion="polite" color={uiColors.danger}>{message}</AppText>
+            ) : null}
+            <AppButton label="Criar conta" loading={loading} onPress={() => void submit()} />
+          </>
+        )}
+        {isMockApi && <MockTools />}
       </AuthLayout>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  form: { gap: 16 },
-  title: { fontSize: 20, fontWeight: '700' },
-  message: { color: uiColors.danger },
-});

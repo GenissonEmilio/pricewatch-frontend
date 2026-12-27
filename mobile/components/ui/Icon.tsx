@@ -1,48 +1,60 @@
-import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { StyleSheet, Text, type ColorValue } from 'react-native';
 
-import { uiColors } from './theme';
+import { fonts, uiColors } from './theme';
 
-// iOS usa SF Symbols; Android e web usam Material Symbols.
+// Códigos do Material Symbols Rounded presentes em assets/fonts/PriceWatchIcons-*.ttf.
 const icons = {
-  account: { ios: 'person', android: 'person', web: 'person' },
-  alert: { ios: 'bell.badge', android: 'notifications_active', web: 'notifications_active' },
-  back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
-  catalog: { ios: 'magnifyingglass', android: 'search', web: 'search' },
-  delete: { ios: 'trash', android: 'delete', web: 'delete' },
-  edit: { ios: 'pencil', android: 'edit', web: 'edit' },
-  email: { ios: 'envelope', android: 'mail', web: 'mail' },
-  empty: { ios: 'tray', android: 'inbox', web: 'inbox' },
-  error: { ios: 'exclamationmark.triangle', android: 'error', web: 'error' },
-  filter: { ios: 'slider.horizontal.3', android: 'tune', web: 'tune' },
-  history: { ios: 'chart.xyaxis.line', android: 'show_chart', web: 'show_chart' },
-  info: { ios: 'info.circle', android: 'info', web: 'info' },
-  lock: { ios: 'lock', android: 'lock', web: 'lock' },
-  logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
-  monitoring: { ios: 'chart.line.uptrend.xyaxis', android: 'trending_up', web: 'trending_up' },
-  next: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
-  notification: { ios: 'bell', android: 'notifications', web: 'notifications' },
-  open: { ios: 'arrow.up.right.square', android: 'open_in_new', web: 'open_in_new' },
-  pause: { ios: 'pause', android: 'pause', web: 'pause' },
-  play: { ios: 'play', android: 'play_arrow', web: 'play_arrow' },
-  product: { ios: 'shippingbox', android: 'package_2', web: 'package_2' },
-  refresh: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },
-  success: { ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' },
-  target: { ios: 'flag', android: 'flag', web: 'flag' },
-  visible: { ios: 'eye', android: 'visibility', web: 'visibility' },
-  hidden: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
-} satisfies Record<string, SymbolViewProps['name']>;
+  account: '\uf0d3',
+  alert: '\ue399',
+  back: '\ue5c4',
+  catalog: '\uef7a',
+  close: '\ue5cd',
+  delete: '\ue92e',
+  down: '\ue313',
+  drop: '\ue8e3',
+  edit: '\uf097',
+  email: '\ue159',
+  error: '\uf8b6',
+  filter: '\ue429',
+  hidden: '\ue8f5',
+  history: '\ue6e1',
+  home: '\ue9b2',
+  info: '\ue88e',
+  lock: '\ue899',
+  logout: '\ue9ba',
+  monitoring: '\ue8e5',
+  next: '\ue5cc',
+  notification: '\ue7f5',
+  open: '\ue89e',
+  pause: '\ue034',
+  play: '\ue037',
+  refresh: '\ue5d5',
+  store: '\uea12',
+  success: '\uf0be',
+  tag: '\uf05b',
+  target: '\uf0c6',
+  up: '\ue316',
+  visible: '\ue8f4',
+} as const;
 
 export type IconName = keyof typeof icons;
 
-type IconProps = { name: IconName; size?: number; color?: SymbolViewProps['tintColor'] };
+type IconProps = { name: IconName; size?: number; color?: ColorValue; filled?: boolean };
 
 // Os ícones são decorativos: o nome acessível fica no botão ou no texto ao lado.
-export function Icon({ name, size = 20, color = uiColors.accent }: IconProps) {
-  return <SymbolView
-    name={icons[name]}
-    size={size}
-    tintColor={color}
+export function Icon({ name, size = 22, color = uiColors.accent, filled = false }: IconProps) {
+  return <Text
+    aria-hidden
     accessibilityElementsHidden
-    importantForAccessibility="no-hide-descendants"
-  />;
+    importantForAccessibility="no"
+    allowFontScaling={false}
+    style={[styles.icon, { width: size, height: size, fontSize: size, lineHeight: size, color }, filled && styles.filled]}
+  >
+    {icons[name]}
+  </Text>;
 }
+
+const styles = StyleSheet.create({
+  icon: { fontFamily: fonts.icon, textAlign: 'center', includeFontPadding: false },
+  filled: { fontFamily: fonts.iconFilled },
+});

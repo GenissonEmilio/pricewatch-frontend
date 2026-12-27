@@ -5,8 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
 import type { Notification } from '@/api/contract.generated';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, Badge, IconButton, IconTile, Screen, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, AppCard, AppText, Badge, Icon, IconButton, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
+import { formatDateTime } from '@/features/formato';
 import { loadNotificationPage, type NotificationPage } from '@/features/notificacoes/notificacoes';
 
 type NotificationsState =
@@ -16,7 +16,6 @@ type NotificationsState =
   | ({ kind: 'ready' } & NotificationPage);
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const eventDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 export default function NotificacoesScreen() {
   const [state, setState] = useState<NotificationsState>(() => ({
@@ -117,14 +116,12 @@ export default function NotificacoesScreen() {
   }
 
   return (
-    <Screen title="Notificações" subtitle="Preços que atingiram sua meta" actions={(
-      <Link href="/conta" asChild><IconButton icon="account" label="Minha conta" variant="onDark" /></Link>
+    <Screen title="Notificações" actions={(
+      <Link href="/conta" asChild><IconButton icon="account" label="Minha conta" /></Link>
     )}>
-      {isMockApi && <Badge label="Modo simulado" tone="warning" />}
-
       {state.kind === 'signed-out' && (
         <>
-          <ScreenState kind="empty" title="Entre para consultar suas notificações." />
+          <ScreenState kind="empty" illustration="bell" title="Entre para consultar suas notificações." message="Os avisos de preço ficam guardados aqui." />
           <Link href="/login" asChild><AppButton label="Entrar" /></Link>
         </>
       )}
@@ -144,7 +141,7 @@ export default function NotificacoesScreen() {
       {state.kind === 'ready' && (
         <>
           {state.result.data.length === 0 && (
-            <ScreenState kind="empty" title="Nenhuma notificação" />
+            <ScreenState kind="empty" illustration="bell" title="Nenhuma notificação" message="Quando um preço chegar à sua meta, o aviso aparece aqui." />
           )}
           {readError && <ScreenState kind="error" title={readError} />}
           {state.result.data.map((notification) => {
@@ -154,33 +151,37 @@ export default function NotificacoesScreen() {
               : shop?.kind === 'error' ? 'Falha ao consultar a captura' : 'Indisponível no histórico';
 
             return (
-              <AppCard key={notification.id} style={[styles.card, !notification.readAt && styles.unread]}>
+              <AppCard key={notification.id} style={styles.card}>
                 <View style={styles.cardTitle}>
-                  <IconTile icon="target" />
+                  <View style={[styles.icon, !notification.readAt && styles.unreadIcon]}>
+                    <Icon name="drop" color={notification.readAt ? uiColors.muted : uiColors.ink} size={24} />
+                  </View>
                   <View style={styles.cardText}>
-                    <Text accessibilityRole="header" style={styles.heading}>Preço-alvo atingido</Text>
-                    <Text style={styles.caption}>Loja: {shopName}</Text>
+                    <AppText variant="heading" accessibilityRole="header">Preço-alvo atingido</AppText>
+                    <AppText variant="caption">{formatDateTime(notification.createdAt)}</AppText>
                   </View>
                   <Badge label={notification.readAt ? 'Lida' : 'Não lida'} tone={notification.readAt ? 'neutral' : 'accent'} />
                 </View>
-                <Text style={styles.price}>
-                  Preço observado: {currency.format(notification.priceCents / 100)}
-                </Text>
-                <Text style={styles.caption}>
-                  Data do evento: {eventDate.format(new Date(notification.createdAt))}
-                </Text>
-                <Link href={{ pathname: '/produtos/[productId]', params: { productId: notification.productId } }} asChild>
-                  <AppButton label="Ver produto" accessibilityLabel="Ver produto da notificação" />
-                </Link>
-                {!notification.readAt && (
-                  <AppButton
-                    label="Marcar como lida"
-                    variant="secondary"
-                    loading={pendingId === notification.id}
-                    disabled={pendingId !== undefined}
-                    onPress={() => void markAsRead(notification)}
-                  />
-                )}
+                <View>
+                  <AppText variant="strong">Preço observado: {currency.format(notification.priceCents / 100)}</AppText>
+                  <AppText color={uiColors.muted}>Loja: {shopName}</AppText>
+                </View>
+                <View style={styles.actions}>
+                  <Link href={{ pathname: '/produtos/[productId]', params: { productId: notification.productId } }} asChild>
+                    <AppButton label="Ver produto" accessibilityLabel="Ver produto da notificação" size="small" variant="secondary" style={styles.action} />
+                  </Link>
+                  {!notification.readAt && (
+                    <AppButton
+                      label="Marcar como lida"
+                      size="small"
+                      variant="ghost"
+                      style={styles.action}
+                      loading={pendingId === notification.id}
+                      disabled={pendingId !== undefined}
+                      onPress={() => void markAsRead(notification)}
+                    />
+                  )}
+                </View>
               </AppCard>
             );
           })}
@@ -201,25 +202,27 @@ export default function NotificacoesScreen() {
             />
           )}
           {isMockApi && (
-            <>
+            <MockTools>
               {state.result.data.some((notification) => !notification.readAt) && (
                 <AppButton
                   label={simulateReadFailure ? 'Desmarcar falha de leitura' : 'Simular falha na próxima leitura'}
-                  variant="secondary"
+                  size="small"
+                variant="ghost"
                   disabled={pendingId !== undefined}
                   onPress={() => setSimulateReadFailure((previous) => !previous)}
                 />
               )}
               <AppButton
                 label="Simular falha na consulta"
-                variant="secondary"
+                size="small"
+                variant="ghost"
                 disabled={pendingId !== undefined}
                 onPress={() => {
                   simulateNextApiFailure();
                   void load(state.result.meta.page);
                 }}
               />
-            </>
+            </MockTools>
           )}
         </>
       )}
@@ -228,11 +231,11 @@ export default function NotificacoesScreen() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10 },
-  unread: { borderLeftWidth: 5, borderLeftColor: uiColors.accent },
+  card: { gap: 14 },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardText: { flex: 1 },
-  heading: { fontSize: 16, fontWeight: '700' },
-  price: { color: uiColors.success, fontSize: 16, fontWeight: '700' },
-  caption: { color: uiColors.muted, fontSize: 13 },
+  icon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: uiColors.field },
+  unreadIcon: { backgroundColor: uiColors.lime },
+  actions: { flexDirection: 'row', gap: 8 },
+  action: { flex: 1, paddingHorizontal: 8 },
 });

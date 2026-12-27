@@ -1,23 +1,26 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type PressableProps } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
 
+import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
-import { uiColors } from './theme';
+import { fonts, uiColors } from './theme';
 
 type AppButtonProps = Omit<PressableProps, 'children'> & {
   label: string;
   icon?: IconName;
   loading?: boolean;
-  variant?: 'primary' | 'secondary' | 'danger' | 'dangerLight';
+  size?: 'large' | 'small';
+  variant?: 'primary' | 'secondary' | 'lime' | 'ghost' | 'danger';
 };
 
 const labelColors = {
-  primary: uiColors.onDark,
+  primary: uiColors.surface,
   secondary: uiColors.accent,
-  danger: uiColors.onDark,
-  dangerLight: uiColors.danger,
+  lime: uiColors.ink,
+  ghost: uiColors.muted,
+  danger: uiColors.surface,
 };
 
-export function AppButton({ label, icon, loading = false, disabled = false, variant = 'primary', style, accessibilityState, accessibilityLabel, ...props }: AppButtonProps) {
+export function AppButton({ label, icon, loading = false, disabled = false, size = 'large', variant = 'primary', style, accessibilityState, accessibilityLabel, ...props }: AppButtonProps) {
   const unavailable = disabled || loading;
   const color = labelColors[variant];
   return <Pressable
@@ -26,21 +29,25 @@ export function AppButton({ label, icon, loading = false, disabled = false, vari
     accessibilityLabel={accessibilityLabel ?? label}
     accessibilityState={{ ...accessibilityState, disabled: unavailable, busy: loading }}
     disabled={unavailable}
-    style={(state) => [styles.button, styles[variant], unavailable && styles.disabled, state.pressed && !unavailable && styles.pressed, typeof style === 'function' ? style(state) : style]}
+    style={(state) => [styles.button, styles[size], styles[variant], unavailable && styles.disabled, state.pressed && !unavailable && styles.pressed, typeof style === 'function' ? style(state) : style]}
   >
     {loading && <ActivityIndicator color={color} accessibilityLabel="Carregando" />}
-    {icon && !loading && <Icon name={icon} color={color} />}
-    <Text style={[styles.label, { color }]}>{label}</Text>
+    {icon && !loading && <Icon name={icon} color={color} size={size === 'large' ? 22 : 18} />}
+    <AppText style={[styles.label, size === 'small' && styles.smallLabel]} color={color}>{label}</AppText>
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 50, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderWidth: 1 },
-  primary: { backgroundColor: uiColors.primary, borderColor: uiColors.primary },
-  secondary: { backgroundColor: uiColors.surface, borderColor: uiColors.border },
-  danger: { backgroundColor: uiColors.danger, borderColor: uiColors.danger },
-  dangerLight: { backgroundColor: uiColors.dangerLight, borderColor: uiColors.dangerLight },
-  disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.8 },
-  label: { fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+  button: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  large: { minHeight: 58, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 14 },
+  small: { minHeight: 48, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10 },
+  primary: { backgroundColor: uiColors.accent },
+  secondary: { backgroundColor: uiColors.accentSoft },
+  lime: { backgroundColor: uiColors.lime },
+  ghost: { backgroundColor: 'transparent' },
+  danger: { backgroundColor: uiColors.danger },
+  disabled: { opacity: 0.45 },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  label: { fontFamily: fonts.bold, fontSize: 16, textAlign: 'center', flexShrink: 1 },
+  smallLabel: { fontSize: 14 },
 });

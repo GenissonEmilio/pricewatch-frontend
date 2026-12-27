@@ -117,7 +117,7 @@ try {
     await evaluate('history.back()');
     await route('/catalogo');
     await wait('Telefone Exemplo 256 GB');
-    await measure(results, 'produto', () => click('Ver ofertas de Telefone Exemplo 256 GB'), () => wait('Ofertas equivalentes'));
+    await measure(results, 'produto', () => click('Ver ofertas de Telefone Exemplo 256 GB'), () => wait('Onde comprar'));
     await route('/produtos/a0000000-0000-4000-8000-000000000002');
     await wait('Armazenamento: 256 GB');
     await measure(results, 'historico', () => click('Ver histórico de preços'), () => wait('Uma captura registrada; sem curva de tendência.'));
@@ -130,16 +130,21 @@ try {
     assert.ok(selected, 'Período selecionado precisa estar na árvore de acessibilidade web.');
     assert.equal(await evaluate(`(${control('60 dias selecionado')}).getBoundingClientRect().height >= 48`), true);
     await click('Voltar ao produto');
-    await wait('Ofertas equivalentes');
+    await wait('Onde comprar');
     await click('Monitorar Telefone Exemplo 256 GB');
-    await wait('Preço-alvo (R$)');
+    await wait('Quanto você quer pagar?');
     await click('Criar alerta');
     await wait('Informe um valor de R$ 0,01');
     await input('Preço-alvo (R$)', '230000');
     // Entrada e Tab/Enter reais via CDP, sem chamar handlers React diretamente.
-    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-    assert.equal(await evaluate(`document.activeElement.getAttribute('aria-label')`), 'Criar alerta');
+    // O Tab passa pelas três sugestões de desconto antes do botão.
+    const focused = [];
+    for (let step = 0; step < 4; step++) {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      focused.push(await evaluate(`document.activeElement.getAttribute('aria-label')`));
+    }
+    assert.deepEqual(focused, ['5% abaixo do preço atual', '10% abaixo do preço atual', '15% abaixo do preço atual', 'Criar alerta']);
     await measure(results, 'criarAlerta', async () => {
       await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });

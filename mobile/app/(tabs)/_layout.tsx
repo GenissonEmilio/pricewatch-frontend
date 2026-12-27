@@ -1,7 +1,20 @@
 import { Tabs } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, uiColors } from '@/components/ui';
+import { fonts, Icon, uiColors } from '@/components/ui';
+
+type TabIconName = 'home' | 'monitoring' | 'notification';
+
+function tabIcon(name: TabIconName) {
+  return function TabIcon({ focused }: { focused: boolean }) {
+    return (
+      <View style={[styles.icon, focused && styles.focusedIcon]}>
+        <Icon name={name} size={24} filled={focused} color={focused ? uiColors.accent : uiColors.muted} />
+      </View>
+    );
+  };
+}
 
 export default function TabLayout() {
   const { bottom } = useSafeAreaInsets();
@@ -12,31 +25,22 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: uiColors.accent,
         tabBarInactiveTintColor: uiColors.muted,
-        tabBarStyle: { height: 64 + bottom, paddingTop: 4, backgroundColor: uiColors.surface, borderTopColor: uiColors.border },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarStyle: [styles.bar, { height: 74 + bottom }],
+        tabBarIconStyle: styles.iconArea,
+        tabBarLabelStyle: styles.label,
       }}
     >
-      <Tabs.Screen
-        name="catalogo"
-        options={{
-          title: 'Catálogo',
-          tabBarIcon: ({ color }) => <Icon name="catalog" color={color} size={24} />,
-        }}
-      />
-      <Tabs.Screen
-        name="monitoramento"
-        options={{
-          title: 'Monitoramento',
-          tabBarIcon: ({ color }) => <Icon name="monitoring" color={color} size={24} />,
-        }}
-      />
-      <Tabs.Screen
-        name="notificacoes"
-        options={{
-          title: 'Notificações',
-          tabBarIcon: ({ color }) => <Icon name="notification" color={color} size={24} />,
-        }}
-      />
+      <Tabs.Screen name="catalogo" options={{ title: 'Catálogo', tabBarIcon: tabIcon('home') }} />
+      <Tabs.Screen name="monitoramento" options={{ title: 'Monitoramento', tabBarIcon: tabIcon('monitoring') }} />
+      <Tabs.Screen name="notificacoes" options={{ title: 'Notificações', tabBarIcon: tabIcon('notification') }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: { paddingTop: 8, backgroundColor: uiColors.surface, borderTopWidth: 0, boxShadow: '0px -6px 24px rgba(23, 21, 46, 0.07)' },
+  iconArea: { width: 64, height: 34 },
+  icon: { width: 60, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  focusedIcon: { backgroundColor: uiColors.accentSoft },
+  label: { fontFamily: fonts.bold, fontSize: 12, marginTop: 4 },
+});

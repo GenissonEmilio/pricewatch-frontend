@@ -1,25 +1,26 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
-import { uiColors } from './theme';
+import { AppText } from './AppText';
+import { fonts, uiColors } from './theme';
 
-type ChipProps = { label: string; selected: boolean; onPress: () => void; accessibilityLabel?: string };
+type ChipProps = { label: string; selected: boolean; onPress: () => void; accessibilityLabel?: string; grow?: boolean };
 
-export function Chip({ label, selected, onPress, accessibilityLabel = label }: ChipProps) {
+export function Chip({ label, selected, onPress, accessibilityLabel = label, grow = false }: ChipProps) {
   return <Pressable
     accessibilityRole="button"
     accessibilityLabel={accessibilityLabel}
     accessibilityState={{ selected }}
     onPress={onPress}
-    style={({ pressed }) => [styles.chip, selected && styles.selected, pressed && styles.pressed]}
+    style={({ pressed }) => [styles.chip, grow && styles.grow, selected && styles.selected, pressed && styles.pressed]}
   >
-    <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
+    <AppText style={styles.label} color={selected ? uiColors.surface : uiColors.text}>{label}</AppText>
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
-  chip: { minHeight: 48, justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: uiColors.border, backgroundColor: uiColors.surface, paddingHorizontal: 18 },
-  selected: { backgroundColor: uiColors.primary, borderColor: uiColors.primary },
+  chip: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: uiColors.surface, paddingHorizontal: 20 },
+  grow: { flex: 1, paddingHorizontal: 8 },
+  selected: { backgroundColor: uiColors.ink },
   pressed: { opacity: 0.8 },
-  label: { color: uiColors.muted, fontSize: 14, fontWeight: '600' },
-  selectedLabel: { color: uiColors.onDark },
+  label: { fontFamily: fonts.bold, fontSize: 14 },
 });

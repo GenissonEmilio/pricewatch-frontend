@@ -1,15 +1,15 @@
 import { Pressable, StyleSheet, type PressableProps } from 'react-native';
 
 import { Icon, type IconName } from './Icon';
-import { uiColors } from './theme';
+import { softShadow, uiColors } from './theme';
 
 type IconButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   icon: IconName;
   label: string;
-  variant?: 'onDark' | 'light' | 'danger';
+  variant?: 'light' | 'ink' | 'danger';
 };
 
-const iconColors = { onDark: uiColors.onDark, light: uiColors.accent, danger: uiColors.danger };
+const iconColors = { light: uiColors.ink, ink: uiColors.surface, danger: uiColors.danger };
 
 export function IconButton({ icon, label, variant = 'light', disabled = false, accessibilityState, ...props }: IconButtonProps) {
   return <Pressable
@@ -25,10 +25,10 @@ export function IconButton({ icon, label, variant = 'light', disabled = false, a
 }
 
 const styles = StyleSheet.create({
-  button: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  onDark: { backgroundColor: uiColors.surfaceOnDark, borderColor: uiColors.borderOnDark },
-  light: { backgroundColor: uiColors.surface, borderColor: uiColors.border },
-  danger: { backgroundColor: uiColors.dangerLight, borderColor: uiColors.dangerLight },
-  disabled: { opacity: 0.5 },
+  button: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  light: { backgroundColor: uiColors.surface, boxShadow: softShadow },
+  ink: { backgroundColor: uiColors.ink },
+  danger: { backgroundColor: uiColors.dangerSoft },
+  disabled: { opacity: 0.45 },
   pressed: { opacity: 0.7 },
 });

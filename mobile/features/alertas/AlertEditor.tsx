@@ -1,21 +1,23 @@
 import { Redirect, router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { apiClient, isMockApi, priceWatchApi } from '@/api/app-client';
 import { HttpError, SessionRequiredError } from '@/api/client';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, AppField, Badge, Icon, IconTile, Screen, ScreenState, uiColors } from '@/components/ui';
+import type { Product } from '@/api/contract.generated';
+import { AppButton, AppCard, AppText, Chip, fonts, Icon, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
 import { formatMoney } from '@/features/produto/ofertas';
+import { ProductImage } from '@/features/produto/ProductImage';
 import { formatTargetPrice, maskTargetPrice, parseTargetPrice } from './preco-alvo';
 
 type Mode = 'create' | 'edit';
 type Api = NonNullable<typeof priceWatchApi>;
 type Details =
   | { kind: 'missing'; title: string }
-  | { kind: 'ready'; productId: string; productName: string; currentPrice?: string; target: string };
+  | { kind: 'ready'; product: Product; target: string };
 type EditorState = Details | { kind: 'loading' } | { kind: 'error' };
 
+const discounts = [5, 10, 15];
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 async function loadDetails(api: Api, mode: Mode, id: string, signal: AbortSignal): Promise<Details> {
@@ -28,11 +30,7 @@ async function loadDetails(api: Api, mode: Mode, id: string, signal: AbortSignal
     const { data } = await api.call('getProduct', { path: { id: productId }, signal });
     return {
       kind: 'ready',
-      productId,
-      productName: data.name,
-      currentPrice: data.lowestEligiblePrice
-        ? formatMoney(data.lowestEligiblePrice.priceCents, data.lowestEligiblePrice.currency)
-        : undefined,
+      product: data,
       target: alert ? formatTargetPrice(alert.targetPriceCents) : '',
     };
   } catch (error) {
@@ -51,13 +49,13 @@ export function AlertEditor({ mode, id }: { mode: Mode; id: unknown }) {
   return (
     <>
       <Stack.Screen options={{ title }} />
-      <Screen title={title} subtitle="Defina o preço que você quer pagar" back>
-        {isMockApi && <Badge label="Modo simulado" tone="warning" />}
+      <Screen title={title} back>
         {typeof id === 'string' && uuid.test(id) ? (
           <EditorForm key={`${mode}:${id}`} mode={mode} id={id} api={priceWatchApi} />
         ) : (
           <ScreenState kind="error" title={mode === 'edit' ? 'Alerta inválido' : 'Produto inválido'} />
         )}
+        {isMockApi && <MockTools />}
       </Screen>
     </>
   );
@@ -130,7 +128,7 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
         });
       } else {
         await api.call('createAlert', {
-          body: { productId: state.productId, targetPriceCents },
+          body: { productId: state.product.id, targetPriceCents },
           signal: controller.signal,
         });
       }
@@ -181,23 +179,26 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
     );
   }
 
+  const { product } = state;
+  const price = product.lowestEligiblePrice;
+
   return (
-    <AppCard style={styles.card}>
-      <View style={styles.product}>
-        <IconTile icon="product" />
+    <>
+      <AppCard style={styles.product}>
+        <ProductImage name={product.name} imageUrl={product.imageUrl} style={styles.image} />
         <View style={styles.productText}>
-          <Text accessibilityRole="header" style={styles.title}>{state.productName}</Text>
-          <Text style={styles.caption}>{state.currentPrice ? `Menor preço atual: ${state.currentPrice}` : 'Sem preço elegível no momento'}</Text>
+          <AppText variant="heading" accessibilityRole="header" numberOfLines={2}>{product.name}</AppText>
+          <AppText variant="caption">{price ? `Melhor preço agora: ${formatMoney(price.priceCents, price.currency)}` : 'Sem preço válido no momento'}</AppText>
         </View>
-      </View>
+      </AppCard>
       {saved ? (
         <>
-          <View style={styles.success}>
-            <Icon name="success" color={uiColors.success} size={24} />
-            <Text accessibilityLiveRegion="polite" style={styles.successText}>
-              {editing ? 'Alerta atualizado.' : 'Alerta criado.'}
-            </Text>
-          </View>
+          <ScreenState
+            kind="empty"
+            illustration="bell"
+            title={editing ? 'Alerta atualizado.' : 'Alerta criado.'}
+            message={`Avisaremos quando o preço chegar a R$ ${target}.`}
+          />
           <AppButton
             label="Voltar ao Monitoramento"
             onPress={() => router.dismissTo('/(tabs)/monitoramento')}
@@ -205,22 +206,42 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
         </>
       ) : (
         <>
-          <AppField
-            label="Preço-alvo (R$)"
-            icon="target"
-            placeholder="0,00"
-            hint="Digite os números do valor. Exemplo: 199900 vira 1.999,00."
-            keyboardType="number-pad"
-            value={target}
-            onChangeText={changeTarget}
-            error={fieldError}
-            editable={!saving}
-          />
+          <AppCard style={styles.priceCard}>
+            <AppText variant="heading" style={styles.centered}>Quanto você quer pagar?</AppText>
+            <TextInput
+              accessibilityLabel="Preço-alvo (R$)"
+              accessibilityHint={fieldError ?? 'Digite só os números. Exemplo: 199900 vira 1.999,00.'}
+              keyboardType="number-pad"
+              placeholder="0,00"
+              placeholderTextColor={uiColors.muted}
+              selectionColor={uiColors.accent}
+              value={target}
+              onChangeText={changeTarget}
+              editable={!saving}
+              maxFontSizeMultiplier={1.3}
+              style={[styles.input, fieldError && styles.inputError]}
+            />
+            <AppText variant="caption" style={styles.centered}>Valor em reais. Digite só os números.</AppText>
+            {fieldError && <AppText variant="caption" accessibilityRole="alert" accessibilityLiveRegion="polite" color={uiColors.danger} style={styles.centered}>{fieldError}</AppText>}
+            {price && <View style={styles.suggestions}>
+              {discounts.map((discount) => {
+                const suggestion = formatTargetPrice(Math.round(price.priceCents * (100 - discount) / 100));
+                return <Chip
+                  key={discount}
+                  grow
+                  label={`−${discount}%`}
+                  accessibilityLabel={`${discount}% abaixo do preço atual`}
+                  selected={target === suggestion}
+                  onPress={() => changeTarget(suggestion)}
+                />;
+              })}
+            </View>}
+          </AppCard>
           <View style={styles.tip}>
             <Icon name="info" />
-            <Text style={styles.tipText}>Com o alerta ativo, você será notificado quando uma captura registrar um preço igual ou abaixo do alvo.</Text>
+            <AppText color={uiColors.accent} style={styles.tipText}>Com o alerta ativo, você será notificado quando uma captura registrar um preço igual ou abaixo do alvo.</AppText>
           </View>
-          {message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+          {message && <AppText accessibilityRole="alert" color={uiColors.danger}>{message}</AppText>}
           <AppButton
             label={editing ? 'Salvar alterações' : 'Criar alerta'}
             icon="alert"
@@ -229,19 +250,19 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
           />
         </>
       )}
-    </AppCard>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 16 },
-  product: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  product: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 },
+  image: { width: 76, height: 76, borderRadius: 18 },
   productText: { flex: 1, gap: 2 },
-  title: { fontSize: 17, fontWeight: '700' },
-  caption: { color: uiColors.muted, fontSize: 13 },
-  tip: { flexDirection: 'row', gap: 10, backgroundColor: uiColors.accentLight, borderRadius: 12, padding: 14 },
-  tipText: { flex: 1, color: uiColors.accent, fontSize: 14 },
-  success: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: uiColors.successLight, borderRadius: 12, padding: 14 },
-  successText: { flex: 1, color: uiColors.success, fontSize: 16, fontWeight: '700' },
-  error: { color: uiColors.danger },
+  priceCard: { gap: 12, paddingVertical: 24 },
+  centered: { textAlign: 'center' },
+  input: { minHeight: 76, padding: 8, borderRadius: 20, borderWidth: 2, borderColor: uiColors.field, backgroundColor: uiColors.field, color: uiColors.text, fontFamily: fonts.extrabold, fontSize: 38, textAlign: 'center', outlineColor: uiColors.accent },
+  inputError: { borderColor: uiColors.danger },
+  suggestions: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: 28, backgroundColor: uiColors.field },
+  tip: { flexDirection: 'row', gap: 12, backgroundColor: uiColors.accentSoft, borderRadius: 20, padding: 16 },
+  tipText: { flex: 1 },
 });

@@ -1,12 +1,12 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { apiClient, isMockApi, mockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
 import type { Alert } from '@/api/contract.generated';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, Badge, ConfirmDialog, IconButton, IconTile, InfoBox, Screen, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, AppCard, AppText, Badge, ConfirmDialog, IconButton, illustrations, LabeledValue, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
+import { formatDateTime } from '@/features/formato';
 import {
   loadMonitoring,
   selectCurrentOffer,
@@ -14,6 +14,7 @@ import {
   type AlertGroup,
   type MonitoringData,
 } from '@/features/monitoramento/monitoramento';
+import { ProductImage } from '@/features/produto/ProductImage';
 
 type HomeState =
   | { kind: 'signed-out' }
@@ -30,10 +31,6 @@ type DeleteTarget = { id: string; productName?: string };
 const currency = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
-});
-const captureDate = new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
 });
 
 export default function MonitoramentoScreen() {
@@ -159,18 +156,14 @@ export default function MonitoramentoScreen() {
 
   return (
     <Screen
-      title="Monitoramento"
-      subtitle="Acompanhe seus alertas de preço"
+      title="Meus alertas"
       actions={state.kind !== 'signed-out' && (
-        <Link href="/conta" asChild><IconButton icon="account" label="Minha conta" variant="onDark" /></Link>
+        <Link href="/conta" asChild><IconButton icon="account" label="Minha conta" /></Link>
       )}
-      headerContent={state.kind === 'ready' && <Summary data={state.data} now={isMockApi ? undefined : now} />}
     >
-      {isMockApi && <Badge label="Modo simulado" tone="warning" />}
-
       {state.kind === 'signed-out' && (
         <>
-          <ScreenState kind="empty" title="Entre para acompanhar seus alertas de preço." />
+          <ScreenState kind="empty" illustration="tag" title="Entre para acompanhar seus alertas de preço." message="Você diz quanto quer pagar e recebe um aviso quando o preço chegar lá." />
           <Link href="/login" asChild>
             <AppButton label="Entrar" />
           </Link>
@@ -192,12 +185,16 @@ export default function MonitoramentoScreen() {
       )}
       {state.kind === 'ready' && (
         <>
+          <Summary data={state.data} now={isMockApi ? undefined : now} />
           {actionError && <ScreenState kind="error" title={actionError} />}
+          {state.data.active.total + state.data.paused.total === 0 && <>
+            <ScreenState kind="empty" illustration="bell" title="Você ainda não tem alertas" message="Abra um produto e escolha quanto quer pagar por ele." />
+            <Link href="/(tabs)/catalogo" asChild><AppButton label="Ver produtos" /></Link>
+          </>}
           <AlertSection
             title="Alertas ativos"
             group={state.data.active}
             products={state.data.products}
-            statusLabel="Ativo"
             now={isMockApi ? undefined : now}
             pendingAlertId={pendingAlertId}
             onToggle={(alert) => void runAction({ kind: 'status', alert })}
@@ -207,23 +204,24 @@ export default function MonitoramentoScreen() {
             title="Alertas pausados"
             group={state.data.paused}
             products={state.data.products}
-            statusLabel="Pausado"
             now={isMockApi ? undefined : now}
             pendingAlertId={pendingAlertId}
             onToggle={(alert) => void runAction({ kind: 'status', alert })}
             onDelete={setDeleteTarget}
           />
           {isMockApi && (
-            <>
+            <MockTools>
               <AppButton
                 label={simulateActionFailure ? 'Desmarcar falha na próxima ação' : 'Simular falha na próxima ação'}
-                variant="secondary"
+                size="small"
+                variant="ghost"
                 disabled={pendingAlertId !== undefined}
                 onPress={() => setSimulateActionFailure((value) => !value)}
               />
               <AppButton
                 label="Simular preço vencido"
-                variant="secondary"
+                size="small"
+                variant="ghost"
                 disabled={pendingAlertId !== undefined}
                 onPress={() => {
                   mockApi?.advanceTime(24 * 60 * 60 * 1000);
@@ -232,14 +230,15 @@ export default function MonitoramentoScreen() {
               />
               <AppButton
                 label="Simular falha na consulta"
-                variant="secondary"
+                size="small"
+                variant="ghost"
                 disabled={pendingAlertId !== undefined}
                 onPress={() => {
                   simulateNextApiFailure();
                   void load();
                 }}
               />
-            </>
+            </MockTools>
           )}
         </>
       )}
@@ -268,124 +267,108 @@ function Summary({ data, now }: { data: MonitoringData; now?: number }) {
     const current = selectCurrentOffer(data.products.get(alert.productId)?.offers ?? [], now);
     return current !== undefined && current.priceCents <= alert.targetPriceCents;
   }).length;
+  if (data.active.total + data.paused.total === 0) return null;
 
   return (
     <View style={styles.summary}>
-      <Stat label="Ativos" value={data.active.total} color={uiColors.onDark} />
-      <Stat label="Pausados" value={data.paused.total} color={uiColors.warningOnDark} />
-      <Stat label="Na meta" value={reached} color={uiColors.successOnDark} />
+      <View style={styles.summaryText}>
+        <AppText variant="display" color={uiColors.lime}>{reached} na meta</AppText>
+        <AppText color={uiColors.mutedOnInk}>
+          {data.active.total} {data.active.total === 1 ? 'ativo' : 'ativos'} · {data.paused.total} {data.paused.total === 1 ? 'pausado' : 'pausados'}
+        </AppText>
+      </View>
+      <Image source={illustrations.tag} style={styles.summaryImage} accessible={false} />
     </View>
   );
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color: string }) {
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={styles.statLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
-      <Text style={[styles.statValue, { color }]} maxFontSizeMultiplier={1.3}>{value}</Text>
-    </View>
-  );
-}
-
-function AlertSection({
-  title,
-  group,
-  products,
-  statusLabel,
-  now,
-  pendingAlertId,
-  onToggle,
-  onDelete,
-}: {
+type AlertSectionProps = {
   title: string;
   group: AlertGroup;
   products: MonitoringData['products'];
-  statusLabel: string;
   now?: number;
   pendingAlertId?: string;
   onToggle: (alert: Alert) => void;
   onDelete: (target: DeleteTarget) => void;
-}) {
+};
+
+function AlertSection({ title, group, products, ...cardProps }: AlertSectionProps) {
+  if (group.total === 0) return null;
+
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        {title} ({group.total})
-      </Text>
-      {group.items.length === 0 ? (
-        <ScreenState kind="empty" title="Nenhum alerta neste estado" />
-      ) : (
-        group.items.map((alert) => {
-          const product = products.get(alert.productId);
-          const offers = product?.offers ?? [];
-          const current = selectCurrentOffer(offers, now);
-          const capture = current?.offer ?? selectLastCapture(offers);
-
-          return (
-            <AppCard key={alert.id} style={styles.card}>
-              <View style={styles.cardTitle}>
-                <IconTile icon="product" />
-                <Text accessibilityRole="header" style={styles.productName}>
-                  {product?.name ?? 'Produto indisponível'}
-                </Text>
-                <Badge label={statusLabel} tone={alert.status === 'active' ? 'accent' : 'warning'} />
-              </View>
-              <View style={styles.row}>
-                <InfoBox label="Preço-alvo" value={currency.format(alert.targetPriceCents / 100)} color={uiColors.accent} />
-                {current && <InfoBox label="Menor oferta elegível" value={currency.format(current.priceCents / 100)} />}
-              </View>
-              {current
-                ? <TargetProgress priceCents={current.priceCents} targetCents={alert.targetPriceCents} />
-                : <Badge label="Sem oferta elegível no momento" tone="neutral" />}
-              {capture && (
-                <View>
-                  <Text style={styles.caption}>
-                    {current ? 'Loja' : 'Loja da última captura'}: {capture.seller.name}
-                  </Text>
-                  <Text style={styles.caption}>
-                    {current ? 'Origem' : 'Origem da última captura'}: {capture.source.name}
-                  </Text>
-                  <Text style={styles.caption}>
-                    Última captura: {captureDate.format(new Date(capture.latest.fetchedAt))}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.actions}>
-                <Link
-                  href={{ pathname: '/alertas/editar/[alertId]', params: { alertId: alert.id } }}
-                  asChild
-                >
-                  <AppButton
-                    label="Editar"
-                    accessibilityLabel="Editar alerta"
-                    icon="edit"
-                    variant="secondary"
-                    style={styles.action}
-                    disabled={pendingAlertId !== undefined}
-                  />
-                </Link>
-                <AppButton
-                  label={alert.status === 'active' ? 'Pausar' : 'Reativar'}
-                  accessibilityLabel={alert.status === 'active' ? 'Pausar alerta' : 'Reativar alerta'}
-                  icon={alert.status === 'active' ? 'pause' : 'play'}
-                  variant="secondary"
-                  style={styles.action}
-                  loading={pendingAlertId === alert.id}
-                  disabled={pendingAlertId !== undefined}
-                  onPress={() => onToggle(alert)}
-                />
-                <IconButton
-                  icon="delete"
-                  label="Excluir alerta"
-                  variant="danger"
-                  disabled={pendingAlertId !== undefined}
-                  onPress={() => onDelete({ id: alert.id, productName: product?.name })}
-                />
-              </View>
-            </AppCard>
-          );
-        })
-      )}
+      <AppText variant="heading" accessibilityRole="header">{title} ({group.total})</AppText>
+      {group.items.map((alert) => (
+        <AlertCard key={alert.id} alert={alert} product={products.get(alert.productId)} {...cardProps} />
+      ))}
     </View>
+  );
+}
+
+type AlertCardProps = Omit<AlertSectionProps, 'title' | 'group' | 'products'> & {
+  alert: Alert;
+  product: ReturnType<MonitoringData['products']['get']>;
+};
+
+function AlertCard({ alert, product, now, pendingAlertId, onToggle, onDelete }: AlertCardProps) {
+  const offers = product?.offers ?? [];
+  const current = selectCurrentOffer(offers, now);
+  const capture = current?.offer ?? selectLastCapture(offers);
+  const active = alert.status === 'active';
+  const busy = pendingAlertId !== undefined;
+
+  return (
+    <AppCard style={styles.card}>
+      <View style={styles.cardTitle}>
+        <ProductImage name={product?.name} style={[styles.thumb, !active && styles.pausedThumb]} />
+        <View style={styles.cardText}>
+          <AppText variant="heading" accessibilityRole="header" numberOfLines={2}>{product?.name ?? 'Produto indisponível'}</AppText>
+          {capture && (
+            <AppText variant="caption">
+              {current ? capture.seller.name : `Última captura em ${capture.seller.name}`} · {formatDateTime(capture.latest.fetchedAt)}
+            </AppText>
+          )}
+        </View>
+      </View>
+      <View style={styles.row}>
+        <LabeledValue label="Preço-alvo" value={currency.format(alert.targetPriceCents / 100)} color={uiColors.accent} />
+        {current && <LabeledValue label="Melhor preço agora" value={currency.format(current.priceCents / 100)} />}
+      </View>
+      {current
+        ? <TargetProgress priceCents={current.priceCents} targetCents={alert.targetPriceCents} />
+        : <Badge label="Sem preço válido no momento" tone="neutral" />}
+      <View style={styles.actions}>
+        <Link href={{ pathname: '/alertas/editar/[alertId]', params: { alertId: alert.id } }} asChild>
+          <AppButton
+            label="Editar"
+            accessibilityLabel="Editar alerta"
+            icon="edit"
+            size="small"
+            variant="secondary"
+            style={styles.action}
+            disabled={busy}
+          />
+        </Link>
+        <AppButton
+          label={active ? 'Pausar' : 'Reativar'}
+          accessibilityLabel={active ? 'Pausar alerta' : 'Reativar alerta'}
+          icon={active ? 'pause' : 'play'}
+          size="small"
+          variant="secondary"
+          style={styles.action}
+          loading={pendingAlertId === alert.id}
+          disabled={busy}
+          onPress={() => onToggle(alert)}
+        />
+        <IconButton
+          icon="delete"
+          label="Excluir alerta"
+          variant="danger"
+          disabled={busy}
+          onPress={() => onDelete({ id: alert.id, productName: product?.name })}
+        />
+      </View>
+    </AppCard>
   );
 }
 
@@ -399,30 +382,28 @@ function TargetProgress({ priceCents, targetCents }: { priceCents: number; targe
       <View style={styles.track}>
         <View style={[styles.bar, reached && styles.barReached, { width: `${percent}%` }]} />
       </View>
-      <Text style={[styles.caption, reached && styles.reached]}>
-        {reached ? 'Meta atingida' : `Faltam ${currency.format((priceCents - targetCents) / 100)} para a meta`}
-      </Text>
+      {reached
+        ? <Badge label="Meta atingida" tone="lime" />
+        : <AppText variant="caption">Faltam {currency.format((priceCents - targetCents) / 100)} para a meta</AppText>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: uiColors.surfaceOnDark, borderColor: uiColors.borderOnDark, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
-  statLabel: { color: uiColors.mutedOnDark, fontSize: 13 },
-  statValue: { fontSize: 22, fontWeight: '700' },
-  section: { gap: 12 },
-  heading: { fontSize: 18, fontWeight: '700' },
-  card: { gap: 14 },
-  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  productName: { flex: 1, fontSize: 16, fontWeight: '700' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  caption: { color: uiColors.muted, fontSize: 13, lineHeight: 19 },
+  summary: { flexDirection: 'row', alignItems: 'center', backgroundColor: uiColors.ink, borderRadius: 28, paddingLeft: 22, paddingRight: 14, overflow: 'hidden' },
+  summaryText: { flex: 1, gap: 2, paddingVertical: 22 },
+  summaryImage: { width: 112, height: 112 },
+  section: { gap: 14, marginTop: 4 },
+  card: { gap: 16 },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  cardText: { flex: 1, gap: 2 },
+  thumb: { width: 68, height: 68, borderRadius: 20 },
+  pausedThumb: { opacity: 0.55 },
+  row: { flexDirection: 'row', gap: 12 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   action: { flex: 1, paddingHorizontal: 8 },
-  progress: { gap: 6 },
-  track: { height: 6, borderRadius: 3, backgroundColor: uiColors.track, overflow: 'hidden' },
-  bar: { height: 6, borderRadius: 3, backgroundColor: uiColors.accent },
+  progress: { gap: 8 },
+  track: { height: 8, borderRadius: 4, backgroundColor: uiColors.accentSoft, overflow: 'hidden' },
+  bar: { height: 8, borderRadius: 4, backgroundColor: uiColors.accent },
   barReached: { backgroundColor: uiColors.success },
-  reached: { color: uiColors.success, fontWeight: '700' },
 });
