@@ -3,12 +3,16 @@ import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { Modal } from 'react-native';
 import 'react-native-reanimated';
 
-import { apiClient, priceWatchApi } from '@/api/app-client';
+import { apiClient, isMockApi, priceWatchApi } from '@/api/app-client';
 import { fonts, uiColors } from '@/components/ui';
-import { isPushTestEnabled } from '@/features/push/native-push';
+import { isPushAvailable, isPushTestEnabled } from '@/features/push/native-push';
+import { linkPushDevice } from '@/features/push/push-device';
 import { PushNotificationNavigation } from '@/features/push/PushNotificationNavigation';
+import { ServerWaitScreen } from '@/features/servidor/ServerWaitScreen';
+import { useServer } from '@/features/servidor/useServer';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -17,6 +21,13 @@ export const unstable_settings = {
 };
 
 SplashScreen.preventAutoHideAsync();
+
+async function checkApi(signal: AbortSignal) {
+  const response = await priceWatchApi?.call('getReadiness', { signal });
+  if (response?.data?.status !== 'ready') throw new Error('A API ainda não está pronta.');
+}
+
+const serverCheck = priceWatchApi && !isMockApi ? checkApi : undefined;
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -30,6 +41,10 @@ export default function RootLayout() {
   });
 
   const [restoration, setRestoration] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  const server = useServer(serverCheck);
+  const [opened, setOpened] = useState(false);
+  if (server.status === 'ready' && !opened) setOpened(true);
 
   useEffect(() => {
     let active = true;
@@ -56,13 +71,26 @@ export default function RootLayout() {
       throw error;
     }
 
-    if (loaded && restoration === 'ready') void SplashScreen.hideAsync();
-  }, [loaded, restoration, error]);
+    if (loaded && restoration === 'ready' && server.status !== 'checking') void SplashScreen.hideAsync();
+  }, [loaded, restoration, server.status, error]);
 
   if (restoration === 'error') throw new Error('Não foi possível ler a sessão salva no dispositivo.');
   if (!loaded || restoration === 'loading') return null;
 
-  return <RootLayoutNav />;
+  const waiting = server.status !== 'ready' && server.status !== 'checking';
+  const waitScreen = <ServerWaitScreen status={server.status} onRetry={server.retry} />;
+
+  // Na abertura, as telas só são montadas quando a API responde.
+  if (!opened) return waiting ? waitScreen : null;
+
+  // Depois de aberto, a espera fica em uma janela por cima. As telas continuam montadas:
+  // trocar a árvore durante a navegação já fechou o app no Android.
+  return (
+    <>
+      <RootLayoutNav />
+      <Modal visible={waiting} animationType="fade" onRequestClose={() => {}}>{waitScreen}</Modal>
+    </>
+  );
 }
 
 const theme = {
@@ -78,6 +106,11 @@ const theme = {
 };
 
 function RootLayoutNav() {
+  // Renova o vínculo do aparelho a cada abertura, sem pedir permissão.
+  useEffect(() => {
+    if (isPushAvailable) void linkPushDevice();
+  }, []);
+
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="dark" />
@@ -96,7 +129,7 @@ function RootLayoutNav() {
         <Stack.Screen name="produtos/[productId]" options={{ title: 'Produto' }} />
         <Stack.Screen name="produtos/[productId]/historico" options={{ title: 'Histórico de preços' }} />
       </Stack>
-      {isPushTestEnabled && priceWatchApi && <PushNotificationNavigation />}
+      {(isPushAvailable || isPushTestEnabled) && priceWatchApi && <PushNotificationNavigation />}
     </ThemeProvider>
   );
 }

@@ -5,7 +5,9 @@ import { isMockApi, mockApi, priceWatchApi, simulateNextApiFailure } from '@/api
 import { HttpError, RequestInterruptedError } from '@/api/client';
 import { AppButton, AppField, AppText, MockTools, uiColors } from '@/components/ui';
 import { AuthLayout } from '@/features/auth/AuthLayout';
+import { isPushAvailable } from '@/features/push/native-push';
 import { isProductId } from '@/features/push/product-id';
+import { linkPushDevice } from '@/features/push/push-device';
 
 function loginError(error: unknown) {
   if (error instanceof HttpError) {
@@ -81,6 +83,8 @@ export default function LoginScreen() {
       if (controller.signal.aborted) return;
       // Só troca de tela: atualizar o formulário durante a transição quebrava o app no Android.
       if (isProductId(pushProductId)) {
+        // Minha conta já faz este vínculo; aqui o login vai direto ao produto.
+        if (isPushAvailable) void linkPushDevice();
         router.replace({ pathname: '/produtos/[productId]', params: { productId: pushProductId } });
       } else {
         router.replace('/conta');
