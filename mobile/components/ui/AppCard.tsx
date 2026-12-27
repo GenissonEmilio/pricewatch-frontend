@@ -10,5 +10,5 @@ export function AppCard({ children, style, ...props }: AppCardProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: uiColors.surface, padding: 20, borderRadius: 16, borderWidth: 1, borderColor: uiColors.border },
+  card: { backgroundColor: uiColors.surface, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: uiColors.border },
 });

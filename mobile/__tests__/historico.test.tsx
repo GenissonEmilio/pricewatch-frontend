@@ -108,7 +108,7 @@ test.each(['sucesso', 'erro'])('período atual permanece visível após resposta
     .mockImplementationOnce(() => old as never)
     .mockResolvedValueOnce({ data: [], meta: { page: 1, pageSize: 20, total: 0 } } as never);
   await render(<PriceHistoryScreen />);
-  expect(screen.getByLabelText('Carregando histórico')).toBeOnTheScreen();
+  expect(screen.getByText('Carregando histórico…')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: '90 dias' }));
   await screen.findByText('Nenhuma captura encontrada nos últimos 90 dias.');
   await act(async () => {
@@ -140,7 +140,7 @@ test.each([0, 1])('tela com adapter HTTP apresenta %i captura sem inventar hist�
     expect(await screen.findByLabelText('Gráfico com 1 captura')).toBeOnTheScreen();
     expect(screen.getByText('Uma captura registrada; sem curva de tendência.')).toBeOnTheScreen();
     expect(screen.getByText(new Date(snapshot.observation.observedAt).toLocaleDateString('pt-BR'))).toBeOnTheScreen();
-    expect(screen.getByText(`Loja: ${snapshot.seller.name} · Origem: ${snapshot.source.name}`)).toBeOnTheScreen();
+    expect(screen.getByText(`${snapshot.seller.name} · ${snapshot.source.name}`)).toBeOnTheScreen();
   } else {
     expect(await screen.findByText('Nenhuma captura encontrada nos últimos 30 dias.')).toBeOnTheScreen();
     expect(screen.queryByLabelText(/Gráfico com/)).toBeNull();

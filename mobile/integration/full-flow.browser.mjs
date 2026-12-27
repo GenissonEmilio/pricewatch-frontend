@@ -119,11 +119,11 @@ try {
     await wait('Telefone Exemplo 256 GB');
     await measure(results, 'produto', () => click('Ver ofertas de Telefone Exemplo 256 GB'), () => wait('Ofertas equivalentes'));
     await route('/produtos/a0000000-0000-4000-8000-000000000002');
-    await wait('storage: 256 GB');
+    await wait('Armazenamento: 256 GB');
     await measure(results, 'historico', () => click('Ver histórico de preços'), () => wait('Uma captura registrada; sem curva de tendência.'));
     await until(`document.querySelectorAll('[data-testid^="history-point-"]').length === 1`, 'um ponto no gráfico');
     await click('60 dias');
-    await wait('60 dias selecionado');
+    await until(`Boolean(${control('60 dias selecionado')})`, '60 dias selecionado');
     await wait('Uma captura registrada; sem curva de tendência.');
     const { nodes } = await send('Accessibility.getFullAXTree');
     const selected = nodes.find(node => !node.ignored && node.name?.value === '60 dias selecionado');
@@ -144,7 +144,7 @@ try {
       await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
     }, () => wait('Alerta criado.'));
-    await measure(results, 'monitoramento', () => click('Voltar ao Monitoramento'), () => wait('Preço-alvo R$'));
+    await measure(results, 'monitoramento', () => click('Voltar ao Monitoramento'), () => wait('Alertas ativos ('));
     await wait('Telefone Exemplo 256 GB');
     await wait('2.300,00');
     await measure(results, 'notificacoes', () => click('Notificações'), async () => {
@@ -161,7 +161,7 @@ try {
     // A notificação é a fixture de 128 GB, não o alerta de 256 GB criado acima.
     await click('Ver produto da notificação');
     await route('/produtos/a0000000-0000-4000-8000-000000000001');
-    await wait('storage: 128 GB');
+    await wait('Armazenamento: 128 GB');
     await layout('produto da notificação');
     console.log(JSON.stringify({ viewport: `${width}x${height}`, status: 'PASS', ms: results, catalogItems: [2, 4, 1], historyPoints: 1 }));
   }

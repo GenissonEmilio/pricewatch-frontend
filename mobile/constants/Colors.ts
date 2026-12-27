@@ -1,19 +1,12 @@
-const tintColorLight = '#2f95dc';
-const tintColorDark = '#fff';
+import { uiColors } from '@/components/ui/theme';
 
-export default {
-  light: {
-    text: '#000',
-    background: '#fff',
-    tint: tintColorLight,
-    tabIconDefault: '#ccc',
-    tabIconSelected: tintColorLight,
-  },
-  dark: {
-    text: '#fff',
-    background: '#000',
-    tint: tintColorDark,
-    tabIconDefault: '#ccc',
-    tabIconSelected: tintColorDark,
-  },
+const light = {
+  text: uiColors.text,
+  background: uiColors.background,
+  tint: uiColors.accent,
+  tabIconDefault: uiColors.muted,
+  tabIconSelected: uiColors.accent,
 };
+
+// O app usa somente o tema claro.
+export default { light, dark: light };

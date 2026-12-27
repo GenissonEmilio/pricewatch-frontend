@@ -1,30 +1,41 @@
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { Icon, uiColors } from '@/components/ui';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const { bottom } = useSafeAreaInsets();
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
-        headerShown: useClientOnlyValue(false, true),
+        headerShown: false,
+        tabBarActiveTintColor: uiColors.accent,
+        tabBarInactiveTintColor: uiColors.muted,
+        tabBarStyle: { height: 64 + bottom, paddingTop: 4, backgroundColor: uiColors.surface, borderTopColor: uiColors.border },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
       }}
     >
       <Tabs.Screen
         name="catalogo"
-        options={{ title: 'Catálogo' }}
+        options={{
+          title: 'Catálogo',
+          tabBarIcon: ({ color }) => <Icon name="catalog" color={color} size={24} />,
+        }}
       />
       <Tabs.Screen
         name="monitoramento"
-        options={{ title: 'Monitoramento' }}
+        options={{
+          title: 'Monitoramento',
+          tabBarIcon: ({ color }) => <Icon name="monitoring" color={color} size={24} />,
+        }}
       />
       <Tabs.Screen
         name="notificacoes"
-        options={{ title: 'Notificações' }}
+        options={{
+          title: 'Notificações',
+          tabBarIcon: ({ color }) => <Icon name="notification" color={color} size={24} />,
+        }}
       />
     </Tabs>
   );

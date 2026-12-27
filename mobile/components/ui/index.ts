@@ -1,6 +1,13 @@
 export { AppButton } from './AppButton';
 export { AppCard } from './AppCard';
 export { AppField } from './AppField';
+export { Badge } from './Badge';
+export { Chip } from './Chip';
 export { ConfirmDialog } from './ConfirmDialog';
+export { Icon } from './Icon';
+export { IconButton } from './IconButton';
+export { IconTile, initialsOf } from './IconTile';
+export { InfoBox } from './InfoBox';
+export { Screen, ScreenHeader } from './Screen';
 export { ScreenState } from './ScreenState';
 export { uiColors } from './theme';

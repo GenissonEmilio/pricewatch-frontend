@@ -1,15 +1,15 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
 import type { Notification } from '@/api/contract.generated';
 import { Text } from '@/components/Themed';
-import { AppButton, AppCard, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, AppCard, Badge, IconButton, IconTile, Screen, ScreenState, uiColors } from '@/components/ui';
 import { loadNotificationPage, type NotificationPage } from '@/features/notificacoes/notificacoes';
 
-type Screen =
+type NotificationsState =
   | { kind: 'signed-out' }
   | { kind: 'loading' }
   | { kind: 'error'; page: number }
@@ -19,7 +19,7 @@ const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 const eventDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 export default function NotificacoesScreen() {
-  const [state, setState] = useState<Screen>(() => ({
+  const [state, setState] = useState<NotificationsState>(() => ({
     kind: apiClient?.getSession() ? 'loading' : 'signed-out',
   }));
   const [pendingId, setPendingId] = useState<string>();
@@ -117,13 +117,14 @@ export default function NotificacoesScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={styles.title}>Notificações</Text>
-      {isMockApi && <Text>Modo simulado</Text>}
+    <Screen title="Notificações" subtitle="Preços que atingiram sua meta" actions={(
+      <Link href="/conta" asChild><IconButton icon="account" label="Minha conta" variant="onDark" /></Link>
+    )}>
+      {isMockApi && <Badge label="Modo simulado" tone="warning" />}
 
       {state.kind === 'signed-out' && (
         <>
-          <Text>Entre para consultar suas notificações.</Text>
+          <ScreenState kind="empty" title="Entre para consultar suas notificações." />
           <Link href="/login" asChild><AppButton label="Entrar" /></Link>
         </>
       )}
@@ -153,18 +154,23 @@ export default function NotificacoesScreen() {
               : shop?.kind === 'error' ? 'Falha ao consultar a captura' : 'Indisponível no histórico';
 
             return (
-              <AppCard key={notification.id} style={styles.card}>
-                <Text accessibilityRole="header" style={styles.heading}>Preço-alvo atingido</Text>
-                <Text style={styles.text}>{notification.readAt ? 'Lida' : 'Não lida'}</Text>
-                <Text style={styles.text}>Loja: {shopName}</Text>
-                <Text style={styles.text}>
+              <AppCard key={notification.id} style={[styles.card, !notification.readAt && styles.unread]}>
+                <View style={styles.cardTitle}>
+                  <IconTile icon="target" />
+                  <View style={styles.cardText}>
+                    <Text accessibilityRole="header" style={styles.heading}>Preço-alvo atingido</Text>
+                    <Text style={styles.caption}>Loja: {shopName}</Text>
+                  </View>
+                  <Badge label={notification.readAt ? 'Lida' : 'Não lida'} tone={notification.readAt ? 'neutral' : 'accent'} />
+                </View>
+                <Text style={styles.price}>
                   Preço observado: {currency.format(notification.priceCents / 100)}
                 </Text>
-                <Text style={styles.text}>
+                <Text style={styles.caption}>
                   Data do evento: {eventDate.format(new Date(notification.createdAt))}
                 </Text>
                 <Link href={{ pathname: '/produtos/[productId]', params: { productId: notification.productId } }} asChild>
-                  <AppButton label="Ver produto da notificação" variant="secondary" />
+                  <AppButton label="Ver produto" accessibilityLabel="Ver produto da notificação" />
                 </Link>
                 {!notification.readAt && (
                   <AppButton
@@ -217,14 +223,16 @@ export default function NotificacoesScreen() {
           )}
         </>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: '700' },
-  card: { gap: 8 },
-  heading: { color: uiColors.text, fontSize: 17, fontWeight: '700' },
-  text: { color: uiColors.text },
+  card: { gap: 10 },
+  unread: { borderLeftWidth: 5, borderLeftColor: uiColors.accent },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardText: { flex: 1 },
+  heading: { fontSize: 16, fontWeight: '700' },
+  price: { color: uiColors.success, fontSize: 16, fontWeight: '700' },
+  caption: { color: uiColors.muted, fontSize: 13 },
 });

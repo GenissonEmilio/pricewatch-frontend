@@ -1,14 +1,14 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { priceWatchApi } from '@/api/app-client';
 import { HttpError } from '@/api/client';
 import type { Snapshot } from '@/api/contract.generated';
 import { Text } from '@/components/Themed';
-import { AppButton } from '@/components/ui';
+import { AppButton, AppCard, Chip, InfoBox, Screen, ScreenState, uiColors } from '@/components/ui';
 import { formatMoney } from '@/features/produto/ofertas';
 import { HistoryChart } from '@/features/produto/HistoryChart';
-import { groupHistory, loadPriceHistory, type HistoryDays } from '@/features/produto/historico';
+import { chartPoints, groupHistory, loadPriceHistory, type HistoryDays } from '@/features/produto/historico';
 import { isProductId } from '@/features/push/product-id';
 
 type Result = { key: string; snapshots: Snapshot[] } | { key: string; error: string };
@@ -36,46 +36,64 @@ export default function PriceHistoryScreen() {
     return () => controller.abort();
   }, [productId, days, attempt, key, validId]);
 
-  return <ScrollView contentContainerStyle={styles.container}>
-    <Text accessibilityRole="header" style={styles.heading}>Histórico de preços</Text>
-    <Text>Histórico de capturas periódicas. Atualizar consulta os dados disponíveis; não solicita nova captura em tempo real.</Text>
+  return <Screen title="Histórico de preços" subtitle="Capturas por loja" back>
     <View style={styles.periods}>
-      {periods.map(period => <AppButton key={period} label={`${period} dias${days === period ? ' selecionado' : ''}`}
-        accessibilityState={{ selected: days === period }} variant={days === period ? 'primary' : 'secondary'}
-        onPress={() => setDays(period)} />)}
+      {periods.map(period => <Chip key={period} label={`${period} dias`} accessibilityLabel={`${period} dias${days === period ? ' selecionado' : ''}`}
+        selected={days === period} onPress={() => setDays(period)} />)}
     </View>
-    {!validId && <Text accessibilityRole="alert">Identificador de produto inválido.</Text>}
-    {validId && !priceWatchApi && <Text accessibilityRole="alert">Configure a API para consultar o histórico.</Text>}
-    {validId && priceWatchApi && !current && <ActivityIndicator accessibilityLabel="Carregando histórico" />}
-    {current && 'error' in current && <>
-      <Text accessibilityRole="alert">{current.error}</Text>
-      <AppButton label="Tentar novamente" onPress={() => setAttempt(value => value + 1)} />
+    {!validId && <ScreenState kind="error" title="Identificador de produto inválido." />}
+    {validId && !priceWatchApi && <ScreenState kind="error" title="Configure a API para consultar o histórico." />}
+    {validId && priceWatchApi && !current && <ScreenState kind="loading" title="Carregando histórico…" />}
+    {current && 'error' in current && <ScreenState kind="error" title={current.error} onRetry={() => setAttempt(value => value + 1)} />}
+    {current && 'snapshots' in current && <>
+      {current.snapshots.length
+        ? groupHistory(current.snapshots).map(group => <OfferHistory key={`${group.offerId}:${group.currency}`} group={group} />)
+        : <ScreenState kind="empty" title={`Nenhuma captura encontrada nos últimos ${days} dias.`} />}
+      <Text style={styles.caption}>Histórico de capturas periódicas. Atualizar consulta os dados disponíveis; não solicita nova captura em tempo real.</Text>
+      <AppButton label="Atualizar histórico" icon="refresh" variant="secondary" onPress={() => setAttempt(value => value + 1)} />
     </>}
-    {current && 'snapshots' in current && (current.snapshots.length
-      ? groupHistory(current.snapshots).map(group => <View key={`${group.offerId}:${group.currency}`} style={styles.group}>
-        <Text accessibilityRole="header" style={styles.groupHeading}>{group.seller} · {group.source}</Text>
-        <Text>Oferta {group.offerId}</Text>
-        <Text>Moeda: {group.currency ?? 'não informada'}</Text>
-        <HistoryChart snapshots={group.snapshots} />
-        {group.snapshots.map(snapshot => <View key={snapshot.id} style={styles.capture}>
-          <Text>{new Date(snapshot.observation.observedAt).toLocaleString('pt-BR')} · {snapshot.observation.priceCents === null || !snapshot.observation.currency
-            ? 'Preço indisponível' : formatMoney(snapshot.observation.priceCents, snapshot.observation.currency)}</Text>
-          <Text>Loja: {snapshot.seller.name} · Origem: {snapshot.source.name}</Text>
-          <Text>Capturada em {new Date(snapshot.observation.fetchedAt).toLocaleString('pt-BR')}</Text>
-        </View>)}
-      </View>)
-      : <Text>Nenhuma captura encontrada nos últimos {days} dias.</Text>)}
-    {current && 'snapshots' in current && <AppButton label="Atualizar histórico" onPress={() => setAttempt(value => value + 1)} />}
-    <Link href={{ pathname: '/produtos/[productId]', params: { productId } }} style={styles.link}>Voltar ao produto</Link>
-  </ScrollView>;
+    <Link href={{ pathname: '/produtos/[productId]', params: { productId } }} asChild>
+      <AppButton label="Voltar ao produto" variant="secondary" />
+    </Link>
+  </Screen>;
+}
+
+function OfferHistory({ group }: { group: ReturnType<typeof groupHistory>[number] }) {
+  const { currency } = group;
+  const prices = chartPoints(group.snapshots).map(point => point.priceCents);
+  return <AppCard style={styles.group}>
+    <View>
+      <Text accessibilityRole="header" style={styles.groupHeading}>{group.seller} · {group.source}</Text>
+      <Text style={styles.caption} numberOfLines={1} ellipsizeMode="middle">Oferta {group.offerId}</Text>
+      {currency !== 'BRL' && <Text style={styles.caption}>Moeda: {currency ?? 'não informada'}</Text>}
+    </View>
+    {currency && prices.length > 0 && <View style={styles.extremes}>
+      <InfoBox label="Menor no período" value={formatMoney(Math.min(...prices), currency)} color={uiColors.success} />
+      <InfoBox label="Maior no período" value={formatMoney(Math.max(...prices), currency)} color={uiColors.warning} />
+    </View>}
+    <HistoryChart snapshots={group.snapshots} />
+    {group.snapshots.map(({ id, observation }) => <View key={id} style={styles.capture}>
+      <View style={styles.captureDates}>
+        <Text>{formatDate(observation.observedAt)}</Text>
+        <Text style={styles.caption}>Capturada em {formatDate(observation.fetchedAt)}</Text>
+      </View>
+      <Text style={styles.capturePrice}>{observation.priceCents === null || !observation.currency
+        ? 'Preço indisponível' : formatMoney(observation.priceCents, observation.currency)}</Text>
+    </View>)}
+  </AppCard>;
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 16, padding: 24 },
-  heading: { fontSize: 24, fontWeight: 'bold' },
   periods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  group: { gap: 10, padding: 12, borderWidth: 1, borderColor: '#888', borderRadius: 8 },
-  groupHeading: { fontSize: 18, fontWeight: 'bold' },
-  capture: { borderTopWidth: 1, borderColor: '#aaa', paddingTop: 8 },
-  link: { textDecorationLine: 'underline' },
+  group: { gap: 14 },
+  groupHeading: { fontSize: 16, fontWeight: '700' },
+  caption: { color: uiColors.muted, fontSize: 13, lineHeight: 19 },
+  extremes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  capture: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderColor: uiColors.border, paddingTop: 12 },
+  captureDates: { flex: 1 },
+  capturePrice: { fontSize: 16, fontWeight: '700' },
 });

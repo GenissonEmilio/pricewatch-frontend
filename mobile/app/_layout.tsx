@@ -1,11 +1,12 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
 import { apiClient, priceWatchApi } from '@/api/app-client';
-import { useColorScheme } from '@/components/useColorScheme';
+import { uiColors } from '@/components/ui';
 import { isPushTestEnabled } from '@/features/push/native-push';
 import { PushNotificationNavigation } from '@/features/push/PushNotificationNavigation';
 
@@ -58,17 +59,38 @@ export default function RootLayout() {
   return <RootLayoutNav />;
 }
 
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+const theme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: uiColors.accent,
+    background: uiColors.background,
+    card: uiColors.surface,
+    text: uiColors.text,
+    border: uiColors.border,
+  },
+};
 
+function RootLayoutNav() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+    <ThemeProvider value={theme}>
+      <StatusBar style="light" />
+      {/* Cada tela desenha o próprio cabeçalho; o título aqui identifica a página na web. */}
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
         <Stack.Protected guard={isPushTestEnabled}>
-          <Stack.Screen name="teste-push" options={{ title: 'Teste de notificações' }} />
+          <Stack.Screen
+            name="teste-push"
+            options={{
+              title: 'Teste de notificações',
+              headerShown: true,
+              headerStyle: { backgroundColor: uiColors.primary },
+              headerTintColor: uiColors.onDark,
+            }}
+          />
         </Stack.Protected>
         <Stack.Screen name="produtos/[productId]" options={{ title: 'Produto' }} />
+        <Stack.Screen name="produtos/[productId]/historico" options={{ title: 'Histórico de preços' }} />
       </Stack>
       {isPushTestEnabled && priceWatchApi && <PushNotificationNavigation />}
     </ThemeProvider>

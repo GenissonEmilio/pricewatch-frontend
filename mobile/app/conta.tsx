@@ -1,13 +1,13 @@
 import { Redirect, router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
 import type { User } from '@/api/contract.generated';
 import { SessionCleanupError } from '@/api/session-client';
 import { Text } from '@/components/Themed';
-import { AppButton, AppCard, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, Badge, IconTile, initialsOf, Screen, ScreenState, uiColors } from '@/components/ui';
 
 type AccountState =
   | { kind: 'loading' }
@@ -88,7 +88,7 @@ export default function AccountScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Minha conta' }} />
-        <ScrollView contentContainerStyle={styles.content}>
+        <Screen title="Minha conta">
           {logoutState === 'pending' ? (
             <ScreenState kind="loading" title="Saindo…" />
           ) : (
@@ -99,7 +99,7 @@ export default function AccountScreen() {
               onRetry={() => void leave()}
             />
           )}
-        </ScrollView>
+        </Screen>
       </>
     );
   }
@@ -109,8 +109,16 @@ export default function AccountScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Minha conta' }} />
-      <ScrollView contentContainerStyle={styles.content}>
-        {isMockApi && <Text style={styles.mode}>Modo simulado</Text>}
+      <Screen title="Minha conta" back headerContent={state.kind === 'ready' && (
+        <View style={styles.user}>
+          <IconTile initials={initialsOf(state.user.name)} />
+          <View style={styles.userText}>
+            <Text accessibilityRole="header" style={styles.name}>{state.user.name}</Text>
+            <Text style={styles.email}>{state.user.email}</Text>
+          </View>
+        </View>
+      )}>
+        {isMockApi && <Badge label="Modo simulado" tone="warning" />}
 
         {state.kind === 'loading' && (
           <ScreenState kind="loading" title="Consultando sua conta…" />
@@ -124,18 +132,28 @@ export default function AccountScreen() {
           />
         )}
         {state.kind === 'ready' && (
-          <AppCard style={styles.card}>
-            <Text accessibilityRole="header" style={styles.accountText}>
-              {state.user.name}
-            </Text>
-            <Text style={styles.accountText}>{state.user.email}</Text>
+          <>
+            <AppButton
+              label="Meus alertas"
+              icon="monitoring"
+              variant="secondary"
+              onPress={() => router.navigate('/(tabs)/monitoramento')}
+            />
+            <AppButton
+              label="Minhas notificações"
+              icon="notification"
+              variant="secondary"
+              onPress={() => router.navigate('/(tabs)/notificacoes')}
+            />
             <AppButton
               label="Atualizar conta"
+              icon="refresh"
+              variant="secondary"
               onPress={() => void loadAccount()}
             />
-          </AppCard>
+          </>
         )}
-        <AppButton label="Sair" variant="danger" onPress={() => void leave()} />
+        <AppButton label="Sair" icon="logout" variant="dangerLight" onPress={() => void leave()} />
         {isMockApi && (
           <AppButton
             label="Simular falha ao sair"
@@ -143,14 +161,14 @@ export default function AccountScreen() {
             onPress={() => void leave(true)}
           />
         )}
-      </ScrollView>
+      </Screen>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  mode: { fontWeight: '600' },
-  card: { gap: 12 },
-  accountText: { color: uiColors.text },
+  user: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  userText: { flex: 1, gap: 2 },
+  name: { color: uiColors.onDark, fontSize: 19, fontWeight: '700' },
+  email: { color: uiColors.mutedOnDark, fontSize: 14 },
 });

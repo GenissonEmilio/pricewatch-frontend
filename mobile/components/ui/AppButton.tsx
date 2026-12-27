@@ -1,15 +1,25 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type PressableProps } from 'react-native';
 
+import { Icon, type IconName } from './Icon';
 import { uiColors } from './theme';
 
 type AppButtonProps = Omit<PressableProps, 'children'> & {
   label: string;
+  icon?: IconName;
   loading?: boolean;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'danger' | 'dangerLight';
 };
 
-export function AppButton({ label, loading = false, disabled = false, variant = 'primary', style, accessibilityState, accessibilityLabel, ...props }: AppButtonProps) {
+const labelColors = {
+  primary: uiColors.onDark,
+  secondary: uiColors.accent,
+  danger: uiColors.onDark,
+  dangerLight: uiColors.danger,
+};
+
+export function AppButton({ label, icon, loading = false, disabled = false, variant = 'primary', style, accessibilityState, accessibilityLabel, ...props }: AppButtonProps) {
   const unavailable = disabled || loading;
+  const color = labelColors[variant];
   return <Pressable
     {...props}
     accessibilityRole="button"
@@ -18,18 +28,19 @@ export function AppButton({ label, loading = false, disabled = false, variant = 
     disabled={unavailable}
     style={(state) => [styles.button, styles[variant], unavailable && styles.disabled, state.pressed && !unavailable && styles.pressed, typeof style === 'function' ? style(state) : style]}
   >
-    {loading && <ActivityIndicator color={variant === 'secondary' ? uiColors.accent : uiColors.surface} accessibilityLabel="Carregando" />}
-    <Text style={[styles.label, variant === 'secondary' && styles.secondaryLabel]}>{label}</Text>
+    {loading && <ActivityIndicator color={color} accessibilityLabel="Carregando" />}
+    {icon && !loading && <Icon name={icon} color={color} />}
+    <Text style={[styles.label, { color }]}>{label}</Text>
   </Pressable>;
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 48, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
-  primary: { backgroundColor: uiColors.accent },
-  secondary: { backgroundColor: uiColors.surface, borderColor: uiColors.accent, borderWidth: 1 },
-  danger: { backgroundColor: uiColors.danger },
+  button: { minHeight: 50, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderWidth: 1 },
+  primary: { backgroundColor: uiColors.primary, borderColor: uiColors.primary },
+  secondary: { backgroundColor: uiColors.surface, borderColor: uiColors.border },
+  danger: { backgroundColor: uiColors.danger, borderColor: uiColors.danger },
+  dangerLight: { backgroundColor: uiColors.dangerLight, borderColor: uiColors.dangerLight },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.8 },
-  label: { color: uiColors.surface, fontSize: 16, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
-  secondaryLabel: { color: uiColors.accent },
+  label: { fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
 });

@@ -1,11 +1,12 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { isMockApi, priceWatchApi } from '@/api/app-client';
 import { HttpError } from '@/api/client';
 import { Text } from '@/components/Themed';
-import { AppButton, AppCard, AppField, uiColors } from '@/components/ui';
+import { AppButton, AppCard, AppField, Badge, Icon, uiColors } from '@/components/ui';
+import { AuthLayout } from '@/features/auth/AuthLayout';
 import {
   validateRegistration,
   type RegistrationErrors,
@@ -124,14 +125,15 @@ export default function CadastroScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Criar conta' }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <AuthLayout active="cadastro" subtitle="Crie sua conta para monitorar preços" onSwitch={() => router.dismissTo('/login')}>
         <AppCard style={styles.form}>
-          {isMockApi && <Text style={styles.message}>Modo simulado</Text>}
+          {isMockApi && <Badge label="Modo simulado" tone="warning" />}
 
           {registered ? (
             <>
-              <Text accessibilityRole="header" style={styles.message}>Conta criada.</Text>
-              <Text style={styles.message}>O próximo passo é entrar na sua conta.</Text>
+              <Icon name="success" color={uiColors.success} size={40} />
+              <Text accessibilityRole="header" style={styles.title}>Conta criada.</Text>
+              <Text>O próximo passo é entrar na sua conta.</Text>
               <AppButton
                 label="Voltar ao Monitoramento"
                 onPress={() => router.dismissTo('/(tabs)/monitoramento')}
@@ -141,6 +143,7 @@ export default function CadastroScreen() {
             <>
               <AppField
                 label="Nome"
+                icon="account"
                 autoComplete="name"
                 value={fields.name}
                 error={errors.name}
@@ -149,6 +152,7 @@ export default function CadastroScreen() {
               />
               <AppField
                 label="E-mail"
+                icon="email"
                 autoComplete="email"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -160,6 +164,7 @@ export default function CadastroScreen() {
               />
               <AppField
                 label="Senha"
+                icon="lock"
                 autoComplete="new-password"
                 secureTextEntry
                 value={fields.password}
@@ -170,6 +175,7 @@ export default function CadastroScreen() {
               />
               <AppField
                 label="Confirme a senha"
+                icon="lock"
                 secureTextEntry
                 value={fields.confirmation}
                 error={errors.confirmation}
@@ -185,13 +191,13 @@ export default function CadastroScreen() {
             </>
           )}
         </AppCard>
-      </ScrollView>
+      </AuthLayout>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24 },
   form: { gap: 16 },
-  message: { color: uiColors.text },
+  title: { fontSize: 20, fontWeight: '700' },
+  message: { color: uiColors.danger },
 });

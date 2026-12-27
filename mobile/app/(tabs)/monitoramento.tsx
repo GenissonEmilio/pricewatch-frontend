@@ -1,12 +1,12 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { apiClient, isMockApi, mockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
 import type { Alert } from '@/api/contract.generated';
-import { Text, View } from '@/components/Themed';
-import { AppButton, AppCard, ConfirmDialog, ScreenState, uiColors } from '@/components/ui';
+import { Text } from '@/components/Themed';
+import { AppButton, AppCard, Badge, ConfirmDialog, IconButton, IconTile, InfoBox, Screen, ScreenState, uiColors } from '@/components/ui';
 import {
   loadMonitoring,
   selectCurrentOffer,
@@ -158,13 +158,19 @@ export default function MonitoramentoScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={styles.title}>Monitoramento</Text>
-      {isMockApi && <Text>Modo simulado</Text>}
+    <Screen
+      title="Monitoramento"
+      subtitle="Acompanhe seus alertas de preço"
+      actions={state.kind !== 'signed-out' && (
+        <Link href="/conta" asChild><IconButton icon="account" label="Minha conta" variant="onDark" /></Link>
+      )}
+      headerContent={state.kind === 'ready' && <Summary data={state.data} now={isMockApi ? undefined : now} />}
+    >
+      {isMockApi && <Badge label="Modo simulado" tone="warning" />}
 
-      {state.kind === 'signed-out' ? (
+      {state.kind === 'signed-out' && (
         <>
-          <Text>Entre para acompanhar seus alertas de preço.</Text>
+          <ScreenState kind="empty" title="Entre para acompanhar seus alertas de preço." />
           <Link href="/login" asChild>
             <AppButton label="Entrar" />
           </Link>
@@ -172,10 +178,6 @@ export default function MonitoramentoScreen() {
             <AppButton label="Criar conta" variant="secondary" />
           </Link>
         </>
-      ) : (
-        <Link href="/conta" asChild>
-          <AppButton label="Minha conta" variant="secondary" />
-        </Link>
       )}
 
       {state.kind === 'loading' && (
@@ -257,7 +259,31 @@ export default function MonitoramentoScreen() {
           onConfirm={() => void runAction({ kind: 'delete', id: deleteTarget.id })}
         />
       )}
-    </ScrollView>
+    </Screen>
+  );
+}
+
+function Summary({ data, now }: { data: MonitoringData; now?: number }) {
+  const reached = [...data.active.items, ...data.paused.items].filter((alert) => {
+    const current = selectCurrentOffer(data.products.get(alert.productId)?.offers ?? [], now);
+    return current !== undefined && current.priceCents <= alert.targetPriceCents;
+  }).length;
+
+  return (
+    <View style={styles.summary}>
+      <Stat label="Ativos" value={data.active.total} color={uiColors.onDark} />
+      <Stat label="Pausados" value={data.paused.total} color={uiColors.warningOnDark} />
+      <Stat label="Na meta" value={reached} color={uiColors.successOnDark} />
+    </View>
+  );
+}
+
+function Stat({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.statLabel} maxFontSizeMultiplier={1.3}>{label}</Text>
+      <Text style={[styles.statValue, { color }]} maxFontSizeMultiplier={1.3}>{value}</Text>
+    </View>
   );
 }
 
@@ -296,54 +322,65 @@ function AlertSection({
 
           return (
             <AppCard key={alert.id} style={styles.card}>
-              <Text accessibilityRole="header" style={styles.productName}>
-                {product?.name ?? 'Produto indisponível'}
-              </Text>
-              <Text style={styles.cardText}>{statusLabel}</Text>
-              <Text style={styles.cardText}>
-                Preço-alvo {currency.format(alert.targetPriceCents / 100)}
-              </Text>
-              <Text style={styles.cardText}>
-                {current
-                  ? `Menor oferta elegível ${currency.format(current.priceCents / 100)}`
-                  : 'Sem oferta elegível no momento'}
-              </Text>
+              <View style={styles.cardTitle}>
+                <IconTile icon="product" />
+                <Text accessibilityRole="header" style={styles.productName}>
+                  {product?.name ?? 'Produto indisponível'}
+                </Text>
+                <Badge label={statusLabel} tone={alert.status === 'active' ? 'accent' : 'warning'} />
+              </View>
+              <View style={styles.row}>
+                <InfoBox label="Preço-alvo" value={currency.format(alert.targetPriceCents / 100)} color={uiColors.accent} />
+                {current && <InfoBox label="Menor oferta elegível" value={currency.format(current.priceCents / 100)} />}
+              </View>
+              {current
+                ? <TargetProgress priceCents={current.priceCents} targetCents={alert.targetPriceCents} />
+                : <Badge label="Sem oferta elegível no momento" tone="neutral" />}
               {capture && (
-                <>
-                  <Text style={styles.cardText}>
+                <View>
+                  <Text style={styles.caption}>
                     {current ? 'Loja' : 'Loja da última captura'}: {capture.seller.name}
                   </Text>
-                  <Text style={styles.cardText}>
+                  <Text style={styles.caption}>
                     {current ? 'Origem' : 'Origem da última captura'}: {capture.source.name}
                   </Text>
-                  <Text style={styles.cardText}>
+                  <Text style={styles.caption}>
                     Última captura: {captureDate.format(new Date(capture.latest.fetchedAt))}
                   </Text>
-                </>
+                </View>
               )}
-              <Link
-                href={{ pathname: '/alertas/editar/[alertId]', params: { alertId: alert.id } }}
-                asChild
-              >
+              <View style={styles.actions}>
+                <Link
+                  href={{ pathname: '/alertas/editar/[alertId]', params: { alertId: alert.id } }}
+                  asChild
+                >
+                  <AppButton
+                    label="Editar"
+                    accessibilityLabel="Editar alerta"
+                    icon="edit"
+                    variant="secondary"
+                    style={styles.action}
+                    disabled={pendingAlertId !== undefined}
+                  />
+                </Link>
                 <AppButton
-                  label="Editar alerta"
+                  label={alert.status === 'active' ? 'Pausar' : 'Reativar'}
+                  accessibilityLabel={alert.status === 'active' ? 'Pausar alerta' : 'Reativar alerta'}
+                  icon={alert.status === 'active' ? 'pause' : 'play'}
                   variant="secondary"
+                  style={styles.action}
+                  loading={pendingAlertId === alert.id}
                   disabled={pendingAlertId !== undefined}
+                  onPress={() => onToggle(alert)}
                 />
-              </Link>
-              <AppButton
-                label={alert.status === 'active' ? 'Pausar alerta' : 'Reativar alerta'}
-                variant="secondary"
-                loading={pendingAlertId === alert.id}
-                disabled={pendingAlertId !== undefined}
-                onPress={() => onToggle(alert)}
-              />
-              <AppButton
-                label="Excluir alerta"
-                variant="danger"
-                disabled={pendingAlertId !== undefined}
-                onPress={() => onDelete({ id: alert.id, productName: product?.name })}
-              />
+                <IconButton
+                  icon="delete"
+                  label="Excluir alerta"
+                  variant="danger"
+                  disabled={pendingAlertId !== undefined}
+                  onPress={() => onDelete({ id: alert.id, productName: product?.name })}
+                />
+              </View>
             </AppCard>
           );
         })
@@ -352,12 +389,40 @@ function AlertSection({
   );
 }
 
+// A barra enche conforme o preço atual se aproxima do alvo.
+function TargetProgress({ priceCents, targetCents }: { priceCents: number; targetCents: number }) {
+  const reached = priceCents <= targetCents;
+  const percent = reached ? 100 : (targetCents / priceCents) * 100;
+
+  return (
+    <View style={styles.progress}>
+      <View style={styles.track}>
+        <View style={[styles.bar, reached && styles.barReached, { width: `${percent}%` }]} />
+      </View>
+      <Text style={[styles.caption, reached && styles.reached]}>
+        {reached ? 'Meta atingida' : `Faltam ${currency.format((priceCents - targetCents) / 100)} para a meta`}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: '700' },
+  summary: { flexDirection: 'row', gap: 10 },
+  stat: { flex: 1, backgroundColor: uiColors.surfaceOnDark, borderColor: uiColors.borderOnDark, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
+  statLabel: { color: uiColors.mutedOnDark, fontSize: 13 },
+  statValue: { fontSize: 22, fontWeight: '700' },
+  section: { gap: 12 },
   heading: { fontSize: 18, fontWeight: '700' },
-  section: { gap: 8, backgroundColor: 'transparent' },
-  card: { gap: 6 },
-  productName: { color: uiColors.text, fontSize: 17, fontWeight: '700' },
-  cardText: { color: uiColors.text },
+  card: { gap: 14 },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  productName: { flex: 1, fontSize: 16, fontWeight: '700' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  caption: { color: uiColors.muted, fontSize: 13, lineHeight: 19 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  action: { flex: 1, paddingHorizontal: 8 },
+  progress: { gap: 6 },
+  track: { height: 6, borderRadius: 3, backgroundColor: uiColors.track, overflow: 'hidden' },
+  bar: { height: 6, borderRadius: 3, backgroundColor: uiColors.accent },
+  barReached: { backgroundColor: uiColors.success },
+  reached: { color: uiColors.success, fontWeight: '700' },
 });

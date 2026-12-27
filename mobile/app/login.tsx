@@ -1,11 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { isMockApi, mockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { HttpError, RequestInterruptedError } from '@/api/client';
 import { Text } from '@/components/Themed';
-import { AppButton, AppCard, AppField, uiColors } from '@/components/ui';
+import { AppButton, AppCard, AppField, Badge, uiColors } from '@/components/ui';
+import { AuthLayout } from '@/features/auth/AuthLayout';
 import { isProductId } from '@/features/push/product-id';
 
 function loginError(error: unknown) {
@@ -97,12 +98,14 @@ export default function LoginScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Entrar' }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <AuthLayout active="login" subtitle="Entre para acompanhar seus alertas" onSwitch={() => router.push('/cadastro')}>
         <AppCard style={styles.form}>
-          {isMockApi && <Text style={styles.message}>Modo simulado</Text>}
+          {isMockApi && <Badge label="Modo simulado" tone="warning" />}
 
           <AppField
             label="E-mail"
+            icon="email"
+            placeholder="nome@exemplo.com"
             autoComplete="email"
             autoCapitalize="none"
             autoCorrect={false}
@@ -118,6 +121,7 @@ export default function LoginScreen() {
           />
           <AppField
             label="Senha"
+            icon="lock"
             autoComplete="current-password"
             secureTextEntry
             value={password}
@@ -150,13 +154,12 @@ export default function LoginScreen() {
             />
           )}
         </AppCard>
-      </ScrollView>
+      </AuthLayout>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24 },
   form: { gap: 16 },
-  message: { color: uiColors.text },
+  message: { color: uiColors.danger },
 });
