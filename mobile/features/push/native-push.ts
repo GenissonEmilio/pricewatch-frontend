@@ -1,16 +1,28 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { isMockApi } from '@/api/app-client';
 import type { PushDeviceRegistration } from '@/api/contract.generated';
 
-export const isPushTestEnabled = __DEV__
-  && process.env.EXPO_PUBLIC_PUSH_TEST === '1'
-  && (Platform.OS === 'android' || Platform.OS === 'ios')
+// O Expo Go não recebe push remoto: é preciso um build próprio do app.
+const isNativeBuild = (Platform.OS === 'android' || Platform.OS === 'ios')
   && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+
+export const isPushAvailable = isNativeBuild && !isMockApi;
+export const isPushTestEnabled = __DEV__ && process.env.EXPO_PUBLIC_PUSH_TEST === '1' && isNativeBuild;
 
 export class PushSetupError extends Error {}
 
-export async function getPushRegistration(): Promise<PushDeviceRegistration> {
+export class PushPermissionError extends PushSetupError {
+  readonly canAskAgain: boolean;
+
+  constructor(canAskAgain: boolean) {
+    super('Autorize as notificações nos ajustes do celular e tente novamente.');
+    this.canAskAgain = canAskAgain;
+  }
+}
+
+export async function getPushRegistration(askPermission = true): Promise<PushDeviceRegistration> {
   const platform = Platform.OS;
   if (platform !== 'android' && platform !== 'ios') {
     throw new PushSetupError('Abra o build de desenvolvimento em um celular.');
@@ -21,17 +33,17 @@ export async function getPushRegistration(): Promise<PushDeviceRegistration> {
     throw new PushSetupError('Configure o ID do projeto Expo antes de cadastrar o aparelho.');
   }
 
-  const notifications = await requireNotificationPermission();
+  const notifications = await requireNotificationPermission(askPermission);
 
   try {
     const { data } = await notifications.getExpoPushTokenAsync({ projectId });
     return { expoPushToken: data, platform };
   } catch {
-    throw new PushSetupError('Falha ao obter o token do Expo. Confira a conexão e a configuração de push deste build.');
+    throw new PushSetupError('Este celular não conseguiu registrar os avisos. Confira a internet ou reinicie o celular e toque para tentar de novo.');
   }
 }
 
-async function requireNotificationPermission() {
+async function requireNotificationPermission(askPermission = true) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const notifications = require('expo-notifications') as typeof import('expo-notifications');
   if (Platform.OS === 'android') {
@@ -46,11 +58,11 @@ async function requireNotificationPermission() {
   }
 
   let permission = await notifications.getPermissionsAsync();
-  if (!canReceive(permission) && permission.canAskAgain) {
+  if (askPermission && !canReceive(permission) && permission.canAskAgain) {
     permission = await notifications.requestPermissionsAsync();
   }
   if (!canReceive(permission)) {
-    throw new PushSetupError('Autorize as notificações nos ajustes do celular e tente novamente.');
+    throw new PushPermissionError(permission.canAskAgain);
   }
 
   return notifications;

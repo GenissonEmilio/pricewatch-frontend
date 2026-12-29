@@ -71,11 +71,12 @@ export function PushNotificationNavigation() {
             (!client.getSession() || error instanceof SessionRequiredError ||
               (error instanceof HttpError && error.status === 401))) {
             openLogin();
+            return;
           }
-          return;
+          // Falha de rede ou servidor: abre o produto, que tem seu próprio aviso e nova tentativa.
         }
 
-        if (!controller.signal.aborted && client.getSession()) {
+        if (!controller.signal.aborted) {
           router.push({ pathname: '/produtos/[productId]', params: { productId } });
         }
       }

@@ -7,6 +7,8 @@ import { SessionRequiredError } from '@/api/client';
 import type { User } from '@/api/contract.generated';
 import { SessionCleanupError } from '@/api/session-client';
 import { AppButton, AppText, Icon, ListRow, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
+import { isPushAvailable } from '@/features/push/native-push';
+import { PushRow } from '@/features/push/PushRow';
 
 type AccountState =
   | { kind: 'loading' }
@@ -104,6 +106,7 @@ export default function AccountScreen() {
         </View>
         <ListRow icon="monitoring" title="Meus alertas" disabled={leavingAccount} onPress={() => router.navigate('/(tabs)/monitoramento')} />
         <ListRow icon="notification" title="Minhas notificações" disabled={leavingAccount} onPress={() => router.navigate('/(tabs)/notificacoes')} />
+        {isPushAvailable && <PushRow disabled={leavingAccount} />}
         <ListRow icon="refresh" title="Atualizar conta" disabled={leavingAccount} onPress={() => void loadAccount()} />
         <ListRow icon="logout" title="Sair" danger disabled={leavingAccount} onPress={() => void leave()} />
         {logoutState === 'cleanup-error' && (

@@ -110,10 +110,15 @@ async function withRequestTimeout<T>(
   }
 }
 
+// Logo depois de iniciar no plano gratuito, a API levou quase 13 segundos em uma consulta.
+const REQUEST_TIMEOUT_MS = 30_000;
+// As consultas de saúde se repetem durante a espera, então podem desistir antes.
+const HEALTH_TIMEOUT_MS = 10_000;
+
 export function createHttpClient({
   baseUrl,
   transport = (url, options) => fetch(url, options),
-  timeoutMs = 10_000,
+  timeoutMs = REQUEST_TIMEOUT_MS,
   getAccessToken = () => undefined,
 }: ClientOptions) {
   const base = baseUrl.replace(/\/+$/, '');
@@ -171,7 +176,7 @@ export function createHttpClient({
       }
 
       return response.json();
-    }, timeoutMs, signal);
+    }, path.startsWith('/health') ? Math.min(timeoutMs, HEALTH_TIMEOUT_MS) : timeoutMs, signal);
   }
 
   function getJson(path: `/${string}`, query: Query = {}) {
