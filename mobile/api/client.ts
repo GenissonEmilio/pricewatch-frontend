@@ -10,7 +10,6 @@ type RequestOptions = {
   headers?: Record<string, string>;
   authenticated?: boolean;
   signal?: AbortSignal;
-  timeoutMs?: number;
 };
 
 export type HttpTransport = (url: string, options: RequestInit) => Promise<Response>;
@@ -113,7 +112,7 @@ async function withRequestTimeout<T>(
 
 // Logo depois de iniciar no plano gratuito, a API levou quase 13 segundos em uma consulta.
 const REQUEST_TIMEOUT_MS = 30_000;
-// A consulta de saúde é repetida durante a espera, então pode desistir antes.
+// As consultas de saúde se repetem durante a espera, então podem desistir antes.
 const HEALTH_TIMEOUT_MS = 10_000;
 
 export function createHttpClient({
@@ -133,7 +132,6 @@ export function createHttpClient({
       expectedStatus = 200,
       authenticated = false,
       signal,
-      timeoutMs: requestTimeoutMs = timeoutMs,
       headers: extraHeaders,
     }: RequestOptions = {},
   ): Promise<unknown> {
@@ -178,7 +176,7 @@ export function createHttpClient({
       }
 
       return response.json();
-    }, requestTimeoutMs, signal);
+    }, path.startsWith('/health') ? Math.min(timeoutMs, HEALTH_TIMEOUT_MS) : timeoutMs, signal);
   }
 
   function getJson(path: `/${string}`, query: Query = {}) {
@@ -190,10 +188,7 @@ export function createHttpClient({
     getJson,
 
     async getHealth(signal?: AbortSignal) {
-      const payload = await request('/health', {
-        signal,
-        timeoutMs: Math.min(timeoutMs, HEALTH_TIMEOUT_MS),
-      });
+      const payload = await request('/health', { signal });
 
       if (
         !payload ||

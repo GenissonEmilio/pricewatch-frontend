@@ -98,7 +98,7 @@ test('permite que o chamador cancele uma requisição em andamento', async () =>
   });
 });
 
-test('tolera a primeira consulta lenta, mas desiste logo da consulta de saúde', async () => {
+test('tolera a primeira consulta lenta, mas desiste logo das consultas de saúde', async () => {
   jest.useFakeTimers();
   try {
     const client = createHttpClient({
@@ -109,10 +109,12 @@ test('tolera a primeira consulta lenta, mas desiste logo da consulta de saúde',
     });
     const categories = client.getJson('/categories');
     const health = expect(client.getHealth()).rejects.toMatchObject({ kind: 'timeout' });
+    const readiness = expect(client.request('/health/ready')).rejects.toMatchObject({ kind: 'timeout' });
 
     await jest.advanceTimersByTimeAsync(15_000);
 
     await health;
+    await readiness;
     await expect(categories).resolves.toEqual({ data: [] });
   } finally {
     jest.useRealTimers();
