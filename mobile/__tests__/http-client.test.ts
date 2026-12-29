@@ -97,3 +97,24 @@ test('permite que o chamador cancele uma requisição em andamento', async () =>
     kind: 'cancelled',
   });
 });
+
+test('tolera a primeira consulta lenta, mas desiste logo da consulta de saúde', async () => {
+  jest.useFakeTimers();
+  try {
+    const client = createHttpClient({
+      baseUrl: 'https://api.example.com/api/v1',
+      transport: () => new Promise((resolve) => {
+        setTimeout(() => resolve({ ok: true, status: 200, json: async () => ({ data: [] }) } as Response), 15_000);
+      }),
+    });
+    const categories = client.getJson('/categories');
+    const health = expect(client.getHealth()).rejects.toMatchObject({ kind: 'timeout' });
+
+    await jest.advanceTimersByTimeAsync(15_000);
+
+    await health;
+    await expect(categories).resolves.toEqual({ data: [] });
+  } finally {
+    jest.useRealTimers();
+  }
+});

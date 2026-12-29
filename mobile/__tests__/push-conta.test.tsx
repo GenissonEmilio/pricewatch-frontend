@@ -115,7 +115,7 @@ test('falha ao obter o token permite tentar de novo', async () => {
   notifications.getExpoPushTokenAsync.mockRejectedValueOnce(new Error('sem rede'));
 
   await render(<PushRow disabled={false} />);
-  await screen.findByText(/Falha ao obter o token/);
+  await screen.findByText(/não conseguiu registrar os avisos/);
   await fireEvent.press(screen.getByRole('button', { name: 'Avisos no celular' }));
   expect(await screen.findByText(/^Ativados/)).toBeOnTheScreen();
 });

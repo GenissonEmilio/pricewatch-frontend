@@ -39,7 +39,7 @@ export async function getPushRegistration(askPermission = true): Promise<PushDev
     const { data } = await notifications.getExpoPushTokenAsync({ projectId });
     return { expoPushToken: data, platform };
   } catch {
-    throw new PushSetupError('Falha ao obter o token do Expo. Confira a conexão e a configuração de push deste build.');
+    throw new PushSetupError('Este celular não conseguiu registrar os avisos. Confira a internet ou reinicie o celular e toque para tentar de novo.');
   }
 }
 
