@@ -1,5 +1,7 @@
 # PriceWatch Frontend React Native
 
+> **Projeto Integrador 2026/02 (IFS):** a documentação da entrega, os scripts SQL e as instruções de instalação estão no repositório da API, em [`entrega/`](https://github.com/GenissonEmilio/pricewatch-backend/blob/main/entrega/README.md). As telas estão no [projeto de interface](https://github.com/GenissonEmilio/pricewatch-backend/blob/main/entrega/13-projeto-de-interface.md).
+
 App React Native com Expo e TypeScript. Navegação, cliente HTTP, tipos e fixtures pelo contrato estão em `mobile/`; as telas e serviços evoluem nas issues. No produto integrado, preços informam origem, variante, disponibilidade e data de observação.
 
 ## Desenvolvimento independente
