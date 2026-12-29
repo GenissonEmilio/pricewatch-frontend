@@ -102,9 +102,11 @@ test('tela apresenta ofertas e abre somente o link validado', async () => {
   });
   jest.mocked(Linking.openURL).mockResolvedValue(undefined as never);
   await render(<ProductScreen />);
-  expect(await screen.findByText('Ofertas equivalentes')).toBeOnTheScreen();
+  expect(await screen.findByText('Onde comprar')).toBeOnTheScreen();
   expect(screen.getByText('Ver histórico de preços')).toBeOnTheScreen();
-  expect(screen.getAllByText('Origem: ' + offer.source.name)).toHaveLength(2);
+  for (const details of screen.getAllByRole('button', { name: /Detalhes da oferta/ })) await fireEvent.press(details);
+  expect(screen.getAllByText('Origem')).toHaveLength(2);
+  expect(screen.getAllByText(offer.source.name)).toHaveLength(2);
   expect(screen.getAllByText('Frete não informado')).toHaveLength(2);
   expect(screen.getAllByRole('button', { name: /Abrir oferta/ })).toHaveLength(1);
   await fireEvent.press(screen.getByRole('button', { name: /Abrir oferta/ }));
@@ -131,22 +133,23 @@ test('atualização troca preço vencido por captura nova e falha não mostra pr
   });
 
   await render(<ProductScreen />);
-  expect(await screen.findByText('Sem oferta elegível no momento.')).toBeOnTheScreen();
-  expect(screen.getAllByText(/preço vencido/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/Capturado em/).length).toBeGreaterThan(0);
+  expect(await screen.findByText('Sem preço válido agora')).toBeOnTheScreen();
+  expect(screen.getAllByText('Preço vencido').length).toBeGreaterThan(0);
+  await fireEvent.press(screen.getAllByRole('button', { name: /Detalhes da oferta/ })[0]);
+  expect(screen.getAllByText('Capturado').length).toBeGreaterThan(0);
   expect(screen.getByText(/capturas periódicas/)).toBeOnTheScreen();
 
   state = 'fresh';
   await fireEvent.press(screen.getByRole('button', { name: 'Atualizar dados' }));
-  expect(await screen.findByText(/Menor preço elegível/)).toBeOnTheScreen();
-  expect(screen.getByText(/Menor oferta: Loja Exemplo · Fonte: Fonte fictícia/)).toBeOnTheScreen();
-  expect(screen.getAllByText(/Válid[ao] até/).length).toBeGreaterThan(0);
+  expect(await screen.findByText(/Melhor preço agora/)).toBeOnTheScreen();
+  expect(screen.getByText('Melhor preço agora · Loja Exemplo')).toBeOnTheScreen();
+  expect(screen.getAllByText(/válido até/).length).toBeGreaterThan(0);
 
   state = 'error';
   await fireEvent.press(screen.getByRole('button', { name: 'Atualizar dados' }));
   expect(await screen.findByText('Falha ao consultar o produto.')).toBeOnTheScreen();
-  expect(screen.queryByText(/Menor preço elegível/)).toBeNull();
+  expect(screen.queryByText(/Melhor preço agora/)).toBeNull();
   state = 'fresh';
   await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
-  expect(await screen.findByText(/Menor preço elegível/)).toBeOnTheScreen();
+  expect(await screen.findByText(/Melhor preço agora/)).toBeOnTheScreen();
 });

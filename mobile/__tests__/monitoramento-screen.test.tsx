@@ -84,5 +84,5 @@ test('mostra a falha e restaura o cartão ao tentar novamente', async () => {
 
   await fireEvent.press(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(await screen.findByText('Telefone Exemplo 128 GB')).toBeOnTheScreen();
-  expect(screen.getByText(/Menor oferta elegível.*1\.899,00/)).toBeOnTheScreen();
+  expect(screen.getByText(/Melhor preço agora.*1\.899,00/)).toBeOnTheScreen();
 });

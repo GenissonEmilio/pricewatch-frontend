@@ -75,6 +75,8 @@ test('envia uma vez enquanto a API responde e permite voltar após o sucesso', a
   });
 
   expect(screen.getByText('Conta criada.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
+  expect(router.dismissTo).toHaveBeenCalledWith('/login');
   await fireEvent.press(screen.getByRole('button', { name: 'Voltar ao Monitoramento' }));
   expect(router.dismissTo).toHaveBeenCalledWith('/(tabs)/monitoramento');
 });

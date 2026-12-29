@@ -42,3 +42,10 @@ export function formatMoney(minorUnits: number, currency: string): string {
   const fractionDigits = format.resolvedOptions().maximumFractionDigits ?? 2;
   return format.format(minorUnits / 10 ** fractionDigits);
 }
+
+const attributeLabels: Record<string, string> = { storage: 'Armazenamento', color: 'Cor', condition: 'Condição' };
+
+// Atributos sem tradução conhecida aparecem com o nome enviado pela API.
+export function describeAttribute(name: string, value: string): string {
+  return `${attributeLabels[name] ?? name}: ${value}`;
+}

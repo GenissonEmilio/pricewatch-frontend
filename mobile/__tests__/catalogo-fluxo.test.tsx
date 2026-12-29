@@ -70,6 +70,7 @@ test('categoria e faixa combinadas reiniciam a lista; limpar restaura a primeira
   expect(screen.getByRole('button', { name: categories[0].name, selected: true })).toBeOnTheScreen();
   await screen.findByText(products[0].name);
   expect(screen.queryByText(products[3].name)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Filtrar por preço' }));
   await fireEvent.changeText(screen.getByLabelText('Preço mínimo (R$)'), '2400,00');
   await fireEvent.changeText(screen.getByLabelText('Preço máximo (R$)'), '2500,00');
   await screen.findByText('Você chegou ao fim da lista.');

@@ -1,25 +1,24 @@
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
 import type { Notification } from '@/api/contract.generated';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, AppCard, AppText, Badge, Icon, IconButton, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
+import { formatDateTime } from '@/features/formato';
 import { loadNotificationPage, type NotificationPage } from '@/features/notificacoes/notificacoes';
 
-type Screen =
+type NotificationsState =
   | { kind: 'signed-out' }
   | { kind: 'loading' }
   | { kind: 'error'; page: number }
   | ({ kind: 'ready' } & NotificationPage);
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const eventDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 export default function NotificacoesScreen() {
-  const [state, setState] = useState<Screen>(() => ({
+  const [state, setState] = useState<NotificationsState>(() => ({
     kind: apiClient?.getSession() ? 'loading' : 'signed-out',
   }));
   const [pendingId, setPendingId] = useState<string>();
@@ -117,13 +116,12 @@ export default function NotificacoesScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={styles.title}>Notificações</Text>
-      {isMockApi && <Text>Modo simulado</Text>}
-
+    <Screen title="Notificações" actions={(
+      <Link href="/conta" asChild><IconButton icon="account" label="Minha conta" /></Link>
+    )}>
       {state.kind === 'signed-out' && (
         <>
-          <Text>Entre para consultar suas notificações.</Text>
+          <ScreenState kind="empty" illustration="bell" title="Entre para consultar suas notificações." message="Os avisos de preço ficam guardados aqui." />
           <Link href="/login" asChild><AppButton label="Entrar" /></Link>
         </>
       )}
@@ -143,7 +141,7 @@ export default function NotificacoesScreen() {
       {state.kind === 'ready' && (
         <>
           {state.result.data.length === 0 && (
-            <ScreenState kind="empty" title="Nenhuma notificação" />
+            <ScreenState kind="empty" illustration="bell" title="Nenhuma notificação" message="Quando um preço chegar à sua meta, o aviso aparece aqui." />
           )}
           {readError && <ScreenState kind="error" title={readError} />}
           {state.result.data.map((notification) => {
@@ -154,27 +152,36 @@ export default function NotificacoesScreen() {
 
             return (
               <AppCard key={notification.id} style={styles.card}>
-                <Text accessibilityRole="header" style={styles.heading}>Preço-alvo atingido</Text>
-                <Text style={styles.text}>{notification.readAt ? 'Lida' : 'Não lida'}</Text>
-                <Text style={styles.text}>Loja: {shopName}</Text>
-                <Text style={styles.text}>
-                  Preço observado: {currency.format(notification.priceCents / 100)}
-                </Text>
-                <Text style={styles.text}>
-                  Data do evento: {eventDate.format(new Date(notification.createdAt))}
-                </Text>
-                <Link href={{ pathname: '/produtos/[productId]', params: { productId: notification.productId } }} asChild>
-                  <AppButton label="Ver produto da notificação" variant="secondary" />
-                </Link>
-                {!notification.readAt && (
-                  <AppButton
-                    label="Marcar como lida"
-                    variant="secondary"
-                    loading={pendingId === notification.id}
-                    disabled={pendingId !== undefined}
-                    onPress={() => void markAsRead(notification)}
-                  />
-                )}
+                <View style={styles.cardTitle}>
+                  <View style={[styles.icon, !notification.readAt && styles.unreadIcon]}>
+                    <Icon name="drop" color={notification.readAt ? uiColors.muted : uiColors.ink} size={24} />
+                  </View>
+                  <View style={styles.cardText}>
+                    <AppText variant="heading" accessibilityRole="header">Preço-alvo atingido</AppText>
+                    <AppText variant="caption">{formatDateTime(notification.createdAt)}</AppText>
+                  </View>
+                  <Badge label={notification.readAt ? 'Lida' : 'Não lida'} tone={notification.readAt ? 'neutral' : 'accent'} />
+                </View>
+                <View>
+                  <AppText variant="strong">Preço observado: {currency.format(notification.priceCents / 100)}</AppText>
+                  <AppText color={uiColors.muted}>Loja: {shopName}</AppText>
+                </View>
+                <View style={styles.actions}>
+                  <Link href={{ pathname: '/produtos/[productId]', params: { productId: notification.productId } }} asChild>
+                    <AppButton label="Ver produto" accessibilityLabel="Ver produto da notificação" size="small" variant="secondary" style={styles.action} />
+                  </Link>
+                  {!notification.readAt && (
+                    <AppButton
+                      label="Marcar como lida"
+                      size="small"
+                      variant="ghost"
+                      style={styles.action}
+                      loading={pendingId === notification.id}
+                      disabled={pendingId !== undefined}
+                      onPress={() => void markAsRead(notification)}
+                    />
+                  )}
+                </View>
               </AppCard>
             );
           })}
@@ -195,36 +202,40 @@ export default function NotificacoesScreen() {
             />
           )}
           {isMockApi && (
-            <>
+            <MockTools>
               {state.result.data.some((notification) => !notification.readAt) && (
                 <AppButton
                   label={simulateReadFailure ? 'Desmarcar falha de leitura' : 'Simular falha na próxima leitura'}
-                  variant="secondary"
+                  size="small"
+                variant="ghost"
                   disabled={pendingId !== undefined}
                   onPress={() => setSimulateReadFailure((previous) => !previous)}
                 />
               )}
               <AppButton
                 label="Simular falha na consulta"
-                variant="secondary"
+                size="small"
+                variant="ghost"
                 disabled={pendingId !== undefined}
                 onPress={() => {
                   simulateNextApiFailure();
                   void load(state.result.meta.page);
                 }}
               />
-            </>
+            </MockTools>
           )}
         </>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: '700' },
-  card: { gap: 8 },
-  heading: { color: uiColors.text, fontSize: 17, fontWeight: '700' },
-  text: { color: uiColors.text },
+  card: { gap: 14 },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardText: { flex: 1 },
+  icon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: uiColors.field },
+  unreadIcon: { backgroundColor: uiColors.lime },
+  actions: { flexDirection: 'row', gap: 8 },
+  action: { flex: 1, paddingHorizontal: 8 },
 });

@@ -1,6 +1,4 @@
-import { useColorScheme as useColorSchemeCore } from 'react-native';
-
-export const useColorScheme = () => {
-  const coreScheme = useColorSchemeCore();
-  return coreScheme === 'dark' ? 'dark' : 'light';
-};
+// O visual do PriceWatch é claro em qualquer configuração do aparelho.
+export function useColorScheme(): 'light' | 'dark' {
+  return 'light';
+}

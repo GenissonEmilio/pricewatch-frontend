@@ -98,7 +98,7 @@ test('confirma uma exclusão por vez e recarrega depois da resposta', async () =
   expect(load).toHaveBeenCalledTimes(1);
 
   await act(async () => finish(undefined));
-  expect(await screen.findByText('Alertas pausados (0)')).toBeOnTheScreen();
+  expect(await screen.findByText('Você ainda não tem alertas')).toBeOnTheScreen();
   expect(load).toHaveBeenCalledTimes(2);
 });
 

@@ -1,13 +1,12 @@
 import { Redirect, router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { apiClient, isMockApi, priceWatchApi, simulateNextApiFailure } from '@/api/app-client';
 import { SessionRequiredError } from '@/api/client';
 import type { User } from '@/api/contract.generated';
 import { SessionCleanupError } from '@/api/session-client';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, ScreenState, uiColors } from '@/components/ui';
+import { AppButton, AppText, Icon, ListRow, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
 
 type AccountState =
   | { kind: 'loading' }
@@ -84,38 +83,38 @@ export default function AccountScreen() {
     }
   }
 
-  if (logoutState !== 'idle') {
-    return (
-      <>
-        <Stack.Screen options={{ title: 'Minha conta' }} />
-        <ScrollView contentContainerStyle={styles.content}>
-          {logoutState === 'pending' ? (
-            <ScreenState kind="loading" title="Saindo…" />
-          ) : (
-            <ScreenState
-              kind="error"
-              title="Falha ao apagar os tokens do dispositivo"
-              message="Tente concluir a saída novamente."
-              onRetry={() => void leave()}
-            />
-          )}
-        </ScrollView>
-      </>
-    );
-  }
+  const leavingAccount = logoutState !== 'idle';
+  if (!leavingAccount && !apiClient?.getSession()) return <Redirect href="/login" />;
 
-  if (!apiClient?.getSession()) return <Redirect href="/login" />;
+  // A estrutura abaixo é a mesma carregando, pronta ou saindo: só os textos mudam.
+  // Trocar os elementos logo após o login quebrava o app no Android.
+  const user = state.kind === 'ready' && !leavingAccount ? state.user : undefined;
+  let status = 'Consultando sua conta…';
+  if (state.kind === 'error') status = 'Conta indisponível';
+  if (leavingAccount) status = 'Saindo…';
 
   return (
     <>
       <Stack.Screen options={{ title: 'Minha conta' }} />
-      <ScrollView contentContainerStyle={styles.content}>
-        {isMockApi && <Text style={styles.mode}>Modo simulado</Text>}
-
-        {state.kind === 'loading' && (
-          <ScreenState kind="loading" title="Consultando sua conta…" />
+      <Screen title="Minha conta" back>
+        <View collapsable={false} style={styles.user}>
+          <View collapsable={false} style={styles.avatar}><Icon name="account" filled size={48} /></View>
+          <AppText variant="title" accessibilityRole="header" style={styles.centered}>{user?.name ?? status}</AppText>
+          <AppText color={uiColors.muted} style={styles.centered}>{user?.email ?? ' '}</AppText>
+        </View>
+        <ListRow icon="monitoring" title="Meus alertas" disabled={leavingAccount} onPress={() => router.navigate('/(tabs)/monitoramento')} />
+        <ListRow icon="notification" title="Minhas notificações" disabled={leavingAccount} onPress={() => router.navigate('/(tabs)/notificacoes')} />
+        <ListRow icon="refresh" title="Atualizar conta" disabled={leavingAccount} onPress={() => void loadAccount()} />
+        <ListRow icon="logout" title="Sair" danger disabled={leavingAccount} onPress={() => void leave()} />
+        {logoutState === 'cleanup-error' && (
+          <ScreenState
+            kind="error"
+            title="Falha ao apagar os tokens do dispositivo"
+            message="Tente concluir a saída novamente."
+            onRetry={() => void leave()}
+          />
         )}
-        {state.kind === 'error' && (
+        {state.kind === 'error' && !leavingAccount && (
           <ScreenState
             kind="error"
             title="Falha na consulta"
@@ -123,34 +122,18 @@ export default function AccountScreen() {
             onRetry={() => void loadAccount()}
           />
         )}
-        {state.kind === 'ready' && (
-          <AppCard style={styles.card}>
-            <Text accessibilityRole="header" style={styles.accountText}>
-              {state.user.name}
-            </Text>
-            <Text style={styles.accountText}>{state.user.email}</Text>
-            <AppButton
-              label="Atualizar conta"
-              onPress={() => void loadAccount()}
-            />
-          </AppCard>
-        )}
-        <AppButton label="Sair" variant="danger" onPress={() => void leave()} />
         {isMockApi && (
-          <AppButton
-            label="Simular falha ao sair"
-            variant="secondary"
-            onPress={() => void leave(true)}
-          />
+          <MockTools>
+            <AppButton label="Simular falha ao sair" size="small" variant="ghost" disabled={leavingAccount} onPress={() => void leave(true)} />
+          </MockTools>
         )}
-      </ScrollView>
+      </Screen>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  mode: { fontWeight: '600' },
-  card: { gap: 12 },
-  accountText: { color: uiColors.text },
+  user: { alignItems: 'center', gap: 4, paddingBottom: 14 },
+  avatar: { width: 96, height: 96, borderRadius: 36, marginBottom: 12, backgroundColor: uiColors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  centered: { textAlign: 'center' },
 });

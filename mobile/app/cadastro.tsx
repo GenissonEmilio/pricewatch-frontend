@@ -1,11 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
 
 import { isMockApi, priceWatchApi } from '@/api/app-client';
 import { HttpError } from '@/api/client';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, AppField, uiColors } from '@/components/ui';
+import { AppButton, AppField, AppText, MockTools, uiColors } from '@/components/ui';
+import { AuthLayout } from '@/features/auth/AuthLayout';
 import {
   validateRegistration,
   type RegistrationErrors,
@@ -124,74 +123,73 @@ export default function CadastroScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Criar conta' }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <AppCard style={styles.form}>
-          {isMockApi && <Text style={styles.message}>Modo simulado</Text>}
-
-          {registered ? (
-            <>
-              <Text accessibilityRole="header" style={styles.message}>Conta criada.</Text>
-              <Text style={styles.message}>O próximo passo é entrar na sua conta.</Text>
-              <AppButton
-                label="Voltar ao Monitoramento"
-                onPress={() => router.dismissTo('/(tabs)/monitoramento')}
-              />
-            </>
-          ) : (
-            <>
-              <AppField
-                label="Nome"
-                autoComplete="name"
-                value={fields.name}
-                error={errors.name}
-                editable={!loading}
-                onChangeText={(value) => change('name', value)}
-              />
-              <AppField
-                label="E-mail"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                value={fields.email}
-                error={errors.email}
-                editable={!loading}
-                onChangeText={(value) => change('email', value)}
-              />
-              <AppField
-                label="Senha"
-                autoComplete="new-password"
-                secureTextEntry
-                value={fields.password}
-                error={errors.password}
-                hint="Use de 12 a 128 caracteres."
-                editable={!loading}
-                onChangeText={(value) => change('password', value)}
-              />
-              <AppField
-                label="Confirme a senha"
-                secureTextEntry
-                value={fields.confirmation}
-                error={errors.confirmation}
-                editable={!loading}
-                onChangeText={(value) => change('confirmation', value)}
-              />
-              {message ? (
-                <Text accessibilityLiveRegion="polite" style={styles.message}>
-                  {message}
-                </Text>
-              ) : null}
-              <AppButton label="Criar conta" loading={loading} onPress={() => void submit()} />
-            </>
-          )}
-        </AppCard>
-      </ScrollView>
+      <AuthLayout
+        title={registered ? 'Tudo pronto!' : 'Vamos economizar?'}
+        subtitle={registered ? 'O próximo passo é entrar na sua conta.' : 'Crie sua conta para receber avisos de preço.'}
+        question={registered ? 'Entrar depois?' : 'Já tem conta?'}
+        switchLabel={registered ? 'Voltar ao Monitoramento' : 'Entrar'}
+        onSwitch={() => router.dismissTo(registered ? '/(tabs)/monitoramento' : '/login')}
+      >
+        {registered ? (
+          <>
+            <AppText variant="heading" accessibilityLiveRegion="polite" color={uiColors.success}>Conta criada.</AppText>
+            <AppButton label="Entrar" onPress={() => router.dismissTo('/login')} />
+          </>
+        ) : (
+          <>
+            <AppField
+              label="Nome"
+              placeholder="Seu nome"
+              icon="account"
+              autoComplete="name"
+              value={fields.name}
+              error={errors.name}
+              editable={!loading}
+              onChangeText={(value) => change('name', value)}
+            />
+            <AppField
+              label="E-mail"
+              placeholder="nome@exemplo.com"
+              icon="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              value={fields.email}
+              error={errors.email}
+              editable={!loading}
+              onChangeText={(value) => change('email', value)}
+            />
+            <AppField
+              label="Senha"
+              placeholder="Crie uma senha"
+              icon="lock"
+              autoComplete="new-password"
+              secureTextEntry
+              value={fields.password}
+              error={errors.password}
+              hint="Use de 12 a 128 caracteres."
+              editable={!loading}
+              onChangeText={(value) => change('password', value)}
+            />
+            <AppField
+              label="Confirme a senha"
+              placeholder="Digite de novo"
+              icon="lock"
+              secureTextEntry
+              value={fields.confirmation}
+              error={errors.confirmation}
+              editable={!loading}
+              onChangeText={(value) => change('confirmation', value)}
+            />
+            {message ? (
+              <AppText accessibilityLiveRegion="polite" color={uiColors.danger}>{message}</AppText>
+            ) : null}
+            <AppButton label="Criar conta" loading={loading} onPress={() => void submit()} />
+          </>
+        )}
+        {isMockApi && <MockTools />}
+      </AuthLayout>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: 24 },
-  form: { gap: 16 },
-  message: { color: uiColors.text },
-});

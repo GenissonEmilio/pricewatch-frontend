@@ -1,6 +1,7 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppButton } from './AppButton';
+import { AppText } from './AppText';
 import { uiColors } from './theme';
 
 type ConfirmDialogProps = {
@@ -25,8 +26,8 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
 
 export function ConfirmDialogContent({ title, message, confirmLabel, onConfirm, onCancel, loading = false, destructive = false }: Omit<ConfirmDialogProps, 'visible'>) {
   return <View style={styles.dialog}>
-        <Text style={styles.title} accessibilityRole="header">{title}</Text>
-        <Text style={styles.message}>{message}</Text>
+        <AppText variant="title" accessibilityRole="header">{title}</AppText>
+        <AppText color={uiColors.muted}>{message}</AppText>
         <View style={styles.actions}>
           <AppButton label="Cancelar" onPress={onCancel} variant="secondary" disabled={loading} />
           <AppButton label={confirmLabel} onPress={onConfirm} variant={destructive ? 'danger' : 'primary'} loading={loading} />
@@ -35,9 +36,7 @@ export function ConfirmDialogContent({ title, message, confirmLabel, onConfirm, 
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.55)' },
-  dialog: { backgroundColor: uiColors.surface, borderRadius: 20, padding: 24, gap: 16 },
-  title: { color: uiColors.text, fontSize: 20, fontWeight: '700' },
-  message: { color: uiColors.muted, fontSize: 16, lineHeight: 22 },
-  actions: { gap: 10 },
+  overlay: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(23, 21, 46, 0.6)' },
+  dialog: { backgroundColor: uiColors.surface, borderRadius: 32, padding: 24, gap: 10, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  actions: { gap: 10, marginTop: 14 },
 });

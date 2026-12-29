@@ -152,6 +152,7 @@ test('busca usa o último texto, combina faixa e categoria, rejeita inversão e 
   await fireEvent.changeText(screen.getByLabelText('Buscar produtos'), 'Telefone');
   await waitFor(() => expect(call).toHaveBeenLastCalledWith('listProducts', expect.objectContaining({ query: expect.objectContaining({ q: 'Telefone' }) })), { timeout: 2000 });
   expect(call.mock.calls.filter(([operation, input]) => operation === 'listProducts' && 'query' in (input ?? {}) && (input as { query?: { q?: string } }).query?.q === 'outro')).toHaveLength(0);
+  await fireEvent.press(screen.getByRole('button', { name: 'Filtrar por preço' }));
   await fireEvent.changeText(screen.getByLabelText('Preço mínimo (R$)'), '1900,00');
   await fireEvent.changeText(screen.getByLabelText('Preço máximo (R$)'), '1800,00');
   expect(screen.getByText('O preço mínimo deve ser menor ou igual ao máximo.')).toBeOnTheScreen();

@@ -38,7 +38,7 @@ async function wait(text) {
 async function click(text) {
   assert.equal(await evaluate(`(() => {
     const element = [...document.querySelectorAll('a,button,[role="button"]')]
-      .find(item => item.textContent.trim() === ${JSON.stringify(text)});
+      .find(item => (item.getAttribute('aria-label') || item.textContent).trim() === ${JSON.stringify(text)});
     if (!element) return false;
     element.click(); return true;
   })()`), true, `Controle não encontrado: ${text}`);
@@ -51,19 +51,19 @@ try {
   await wait('Telefone Exemplo 128 GB usado');
   console.log('PASS catálogo: segunda página visível');
   await click('Ver ofertas de Telefone Exemplo 256 GB');
-  await wait('Ofertas equivalentes');
+  await wait('Onde comprar');
   assert.equal(await evaluate('location.pathname'), '/produtos/a0000000-0000-4000-8000-000000000002');
-  await wait('storage: 256 GB');
+  await wait('Armazenamento: 256 GB');
   console.log('PASS seleção: detalhe da variante de 256 GB');
   await click('Ver histórico de preços');
   await wait('Uma captura registrada; sem curva de tendência.');
   assert.equal(await evaluate(`document.querySelectorAll('[data-testid^="history-point-"]').length`), 1);
   await click('60 dias');
-  await wait('60 dias selecionado');
+  assert.equal(await evaluate(`Boolean(document.querySelector('[aria-label="60 dias selecionado"]'))`), true);
   await wait('Uma captura registrada; sem curva de tendência.');
   console.log('PASS histórico: um ponto renderizado e troca para 60 dias');
   await click('Voltar ao produto');
-  await wait('Ofertas equivalentes');
+  await wait('Onde comprar');
   await click('Monitorar Telefone Exemplo 256 GB');
   await wait('Usar conta fictícia');
   assert.equal(await evaluate('location.pathname'), '/login');

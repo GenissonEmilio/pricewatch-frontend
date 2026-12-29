@@ -1,20 +1,23 @@
 import { Redirect, router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { apiClient, isMockApi, priceWatchApi } from '@/api/app-client';
 import { HttpError, SessionRequiredError } from '@/api/client';
-import { Text } from '@/components/Themed';
-import { AppButton, AppCard, AppField, ScreenState, uiColors } from '@/components/ui';
+import type { Product } from '@/api/contract.generated';
+import { AppButton, AppCard, AppText, Chip, fonts, Icon, MockTools, Screen, ScreenState, uiColors } from '@/components/ui';
+import { formatMoney } from '@/features/produto/ofertas';
+import { ProductImage } from '@/features/produto/ProductImage';
 import { formatTargetPrice, maskTargetPrice, parseTargetPrice } from './preco-alvo';
 
 type Mode = 'create' | 'edit';
 type Api = NonNullable<typeof priceWatchApi>;
 type Details =
   | { kind: 'missing'; title: string }
-  | { kind: 'ready'; productId: string; productName: string; target: string };
+  | { kind: 'ready'; product: Product; target: string };
 type EditorState = Details | { kind: 'loading' } | { kind: 'error' };
 
+const discounts = [5, 10, 15];
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 async function loadDetails(api: Api, mode: Mode, id: string, signal: AbortSignal): Promise<Details> {
@@ -27,8 +30,7 @@ async function loadDetails(api: Api, mode: Mode, id: string, signal: AbortSignal
     const { data } = await api.call('getProduct', { path: { id: productId }, signal });
     return {
       kind: 'ready',
-      productId,
-      productName: data.name,
+      product: data,
       target: alert ? formatTargetPrice(alert.targetPriceCents) : '',
     };
   } catch (error) {
@@ -47,18 +49,14 @@ export function AlertEditor({ mode, id }: { mode: Mode; id: unknown }) {
   return (
     <>
       <Stack.Screen options={{ title }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {isMockApi && <Text>Modo simulado</Text>}
-        {mode === 'create' && <AppButton label="Voltar à tela anterior" variant="secondary" onPress={() => {
-          if (router.canGoBack()) router.back();
-          else router.replace('/(tabs)/catalogo');
-        }} />}
+      <Screen title={title} back>
         {typeof id === 'string' && uuid.test(id) ? (
           <EditorForm key={`${mode}:${id}`} mode={mode} id={id} api={priceWatchApi} />
         ) : (
           <ScreenState kind="error" title={mode === 'edit' ? 'Alerta inválido' : 'Produto inválido'} />
         )}
-      </ScrollView>
+        {isMockApi && <MockTools />}
+      </Screen>
     </>
   );
 }
@@ -130,7 +128,7 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
         });
       } else {
         await api.call('createAlert', {
-          body: { productId: state.productId, targetPriceCents },
+          body: { productId: state.product.id, targetPriceCents },
           signal: controller.signal,
         });
       }
@@ -181,14 +179,26 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
     );
   }
 
+  const { product } = state;
+  const price = product.lowestEligiblePrice;
+
   return (
-    <AppCard style={styles.card}>
-      <Text accessibilityRole="header" style={styles.title}>{state.productName}</Text>
+    <>
+      <AppCard style={styles.product}>
+        <ProductImage name={product.name} imageUrl={product.imageUrl} style={styles.image} />
+        <View style={styles.productText}>
+          <AppText variant="heading" accessibilityRole="header" numberOfLines={2}>{product.name}</AppText>
+          <AppText variant="caption">{price ? `Melhor preço agora: ${formatMoney(price.priceCents, price.currency)}` : 'Sem preço válido no momento'}</AppText>
+        </View>
+      </AppCard>
       {saved ? (
         <>
-          <Text accessibilityLiveRegion="polite" style={styles.text}>
-            {editing ? 'Alerta atualizado.' : 'Alerta criado.'}
-          </Text>
+          <ScreenState
+            kind="empty"
+            illustration="bell"
+            title={editing ? 'Alerta atualizado.' : 'Alerta criado.'}
+            message={`Avisaremos quando o preço chegar a R$\u00a0${target}.`}
+          />
           <AppButton
             label="Voltar ao Monitoramento"
             onPress={() => router.dismissTo('/(tabs)/monitoramento')}
@@ -196,31 +206,63 @@ function EditorForm({ mode, id, api }: { mode: Mode; id: string; api: Api }) {
         </>
       ) : (
         <>
-          <AppField
-            label="Preço-alvo (R$)"
-            hint="Digite os números do valor. Exemplo: 199900 vira 1.999,00."
-            keyboardType="number-pad"
-            value={target}
-            onChangeText={changeTarget}
-            error={fieldError}
-            editable={!saving}
-          />
-          {message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+          <AppCard style={styles.priceCard}>
+            <AppText variant="heading" style={styles.centered}>Quanto você quer pagar?</AppText>
+            <TextInput
+              accessibilityLabel="Preço-alvo (R$)"
+              accessibilityHint={fieldError ?? 'Digite só os números. Exemplo: 199900 vira 1.999,00.'}
+              keyboardType="number-pad"
+              placeholder="0,00"
+              placeholderTextColor={uiColors.muted}
+              selectionColor={uiColors.accent}
+              value={target}
+              onChangeText={changeTarget}
+              editable={!saving}
+              maxFontSizeMultiplier={1.3}
+              style={[styles.input, fieldError && styles.inputError]}
+            />
+            <AppText variant="caption" style={styles.centered}>Valor em reais. Digite só os números.</AppText>
+            {fieldError && <AppText variant="caption" accessibilityRole="alert" accessibilityLiveRegion="polite" color={uiColors.danger} style={styles.centered}>{fieldError}</AppText>}
+            {price && <View style={styles.suggestions}>
+              {discounts.map((discount) => {
+                const suggestion = formatTargetPrice(Math.round(price.priceCents * (100 - discount) / 100));
+                return <Chip
+                  key={discount}
+                  grow
+                  label={`−${discount}%`}
+                  accessibilityLabel={`${discount}% abaixo do preço atual`}
+                  selected={target === suggestion}
+                  onPress={() => changeTarget(suggestion)}
+                />;
+              })}
+            </View>}
+          </AppCard>
+          {message && <AppText accessibilityRole="alert" color={uiColors.danger}>{message}</AppText>}
           <AppButton
             label={editing ? 'Salvar alterações' : 'Criar alerta'}
+            icon={editing ? 'success' : 'alert'}
             loading={saving}
             onPress={() => void save()}
           />
+          <View style={styles.tip}>
+            <Icon name="info" />
+            <AppText color={uiColors.accent} style={styles.tipText}>Com o alerta ativo, você será notificado quando uma captura registrar um preço igual ou abaixo do alvo.</AppText>
+          </View>
         </>
       )}
-    </AppCard>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  card: { gap: 14 },
-  title: { color: uiColors.text, fontSize: 20, fontWeight: '700' },
-  text: { color: uiColors.text },
-  error: { color: uiColors.danger },
+  product: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 },
+  image: { width: 76, height: 76, borderRadius: 18 },
+  productText: { flex: 1, gap: 2 },
+  priceCard: { gap: 12, paddingVertical: 24 },
+  centered: { textAlign: 'center' },
+  input: { minHeight: 76, padding: 8, borderRadius: 20, borderWidth: 2, borderColor: uiColors.field, backgroundColor: uiColors.field, color: uiColors.text, fontFamily: fonts.extrabold, fontSize: 38, textAlign: 'center', outlineColor: uiColors.accent },
+  inputError: { borderColor: uiColors.danger },
+  suggestions: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: 28, backgroundColor: uiColors.field },
+  tip: { flexDirection: 'row', gap: 12, backgroundColor: uiColors.accentSoft, borderRadius: 20, padding: 16 },
+  tipText: { flex: 1 },
 });
